@@ -1,0 +1,14 @@
+# Stage overrides: use with
+#   docker compose -f docker/docker-compose.yml -f environments/stage/docker-compose.override.yml up -d
+services:
+  backend:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+  frontend:
+    restart: always
+  postgres:
+    restart: always

@@ -1,0 +1,135 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { AGENTS, INTENT_TO_AGENT } from "../constants/agents";
+import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
+import { useTaskTracker } from "../hooks/useTaskTracker";
+import { sendCommand } from "../services/api/amy";
+import { ApiError } from "../services/api/errors";
+import { connectEventSocket } from "../services/integrations/eventSocket";
+import {
+  commandCenterReducer,
+  createInitialState,
+  type CommandCenterState,
+} from "../store/commandCenterStore";
+import type { AgentView } from "../types/agents";
+import type { Task } from "../types/tasks";
+import { detectAgent } from "../utils/detectAgent";
+
+interface CommandCenterValue extends CommandCenterState {
+  activeAgentInfo: AgentView | undefined;
+  runCommand: (text: string) => Promise<void>;
+  startVoice: () => void;
+}
+
+const CommandCenterContext = createContext<CommandCenterValue | null>(null);
+
+function agentName(id: string | null | undefined): string {
+  return AGENTS.find((agent) => agent.id === id)?.name ?? "AMY";
+}
+
+export function CommandCenterProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(commandCenterReducer, undefined, createInitialState);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Live events: refresh the tracked task as soon as anything happens.
+  useEffect(
+    () =>
+      connectEventSocket({
+        onEvent: (event) => {
+          if (event.task_id) {
+            setRefreshKey((key) => key + 1);
+          }
+        },
+        onStatusChange: (connected) => dispatch({ type: "live/status", connected }),
+      }),
+    []
+  );
+
+  const onFinished = useCallback((task: Task) => {
+    dispatch({
+      type: "task/finished",
+      taskId: task.id,
+      status: task.status,
+      detail: task.error ?? undefined,
+    });
+  }, []);
+
+  useTaskTracker(state.activeTaskId, onFinished, refreshKey);
+
+  const runCommand = useCallback(async (raw: string) => {
+    const text = raw.trim();
+    if (!text) {
+      return;
+    }
+
+    const guessed = detectAgent(text);
+    dispatch({ type: "command/sent", text, guessedAgent: guessed, agentName: agentName(guessed) });
+
+    try {
+      const accepted = await sendCommand(text);
+      const agent = INTENT_TO_AGENT[accepted.intent] ?? null;
+
+      dispatch({
+        type: "command/accepted",
+        taskId: accepted.task_id,
+        agent,
+        agentName: agentName(agent),
+        intent: accepted.intent,
+      });
+    } catch (error) {
+      const reachable = error instanceof ApiError && error.status > 0;
+      dispatch({
+        type: "command/failed",
+        message: reachable
+          ? `AMY could not run that command: ${(error as ApiError).message}`
+          : "I couldn't reach the AMY backend. Please make sure the API server is running.",
+      });
+    }
+  }, []);
+
+  const voiceHandlers = useMemo(
+    () => ({
+      onStart: () => dispatch({ type: "voice/listening", listening: true }),
+      onEnd: () => dispatch({ type: "voice/listening", listening: false }),
+      onError: () =>
+        dispatch({ type: "voice/error", message: "I couldn't understand the voice input. Please try again." }),
+      onUnsupported: () =>
+        dispatch({ type: "voice/error", message: "Speech recognition is not supported in this browser." }),
+      onResult: (spoken: string) => {
+        void runCommand(spoken);
+      },
+    }),
+    [runCommand]
+  );
+
+  const startVoice = useSpeechRecognition(voiceHandlers);
+
+  const value = useMemo<CommandCenterValue>(
+    () => ({
+      ...state,
+      activeAgentInfo: AGENTS.find((agent) => agent.id === state.activeAgent),
+      runCommand,
+      startVoice,
+    }),
+    [state, runCommand, startVoice]
+  );
+
+  return <CommandCenterContext.Provider value={value}>{children}</CommandCenterContext.Provider>;
+}
+
+export function useCommandCenter(): CommandCenterValue {
+  const value = useContext(CommandCenterContext);
+  if (!value) {
+    throw new Error("useCommandCenter must be used inside <CommandCenterProvider>.");
+  }
+  return value;
+}

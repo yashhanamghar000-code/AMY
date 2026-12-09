@@ -1,0 +1,80 @@
+"""
+Provider-neutral AI errors.
+
+Messages are deliberately generic: they are returned to API clients and
+must not reveal which vendor powers AMY, nor echo prompts or credentials.
+"""
+
+from app.core.exceptions import ProviderError
+
+
+class AIProviderError(ProviderError):
+    def __init__(
+        self,
+        message: str = "The AI service request failed.",
+        *,
+        code: str = "AI_PROVIDER_ERROR",
+        status_code: int = 502,
+    ) -> None:
+        super().__init__(
+            code=code,
+            message=message,
+            status_code=status_code,
+        )
+
+
+class AIConfigurationError(AIProviderError):
+    def __init__(
+        self,
+        message: str = "The AI service is not configured.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="AI_NOT_CONFIGURED",
+            status_code=503,
+        )
+
+
+class AITimeoutError(AIProviderError):
+    def __init__(
+        self,
+        message: str = "The AI service timed out.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="AI_TIMEOUT",
+            status_code=504,
+        )
+
+
+class AIRateLimitError(AIProviderError):
+    def __init__(
+        self,
+        message: str = "The AI service is busy. Try again later.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="AI_RATE_LIMITED",
+            status_code=429,
+        )
+
+
+class AIResponseError(AIProviderError):
+    """The provider answered, but the answer is unusable (bad JSON, refusal...)."""
+
+    def __init__(
+        self,
+        message: str = "The AI service returned an unusable response.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="AI_BAD_RESPONSE",
+            status_code=502,
+        )
+
+
+# Errors worth retrying at the manager level.
+TRANSIENT_ERRORS = (
+    AITimeoutError,
+    AIRateLimitError,
+)

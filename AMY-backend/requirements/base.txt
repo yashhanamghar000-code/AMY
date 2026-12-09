@@ -1,0 +1,22 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+
+sqlalchemy>=2.0,<3
+# async SQLAlchemy needs greenlet (not always pulled in automatically)
+greenlet>=3,<4
+psycopg[binary]>=3.2,<4
+alembic>=1.15,<2
+pgvector>=0.3,<1
+
+pydantic>=2.10,<3
+pydantic-settings>=2.7,<3
+
+httpx>=0.28,<1
+
+# AI providers (see app/ai). Claude is the default provider.
+anthropic>=2.18,<3
+openai>=1.0,<3
+
+python-dotenv>=1.0,<2
+
+python-multipart>=0.0.20,<1

@@ -1,0 +1,9 @@
+# Dev overrides (optional): use with
+#   docker compose -f docker/docker-compose.yml -f environments/dev/docker-compose.override.yml up -d
+services:
+  backend:
+    restart: unless-stopped
+  frontend:
+    restart: unless-stopped
+  postgres:
+    restart: unless-stopped

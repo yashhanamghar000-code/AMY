@@ -1,0 +1,133 @@
+// AMY CI/CD pipeline (multibranch). Branch flow: feature/* -> dev -> stage -> prod
+//
+//   feature/*, PRs : test + build only
+//   dev            : test, build, push, auto-deploy to DEV
+//   stage          : test, build, push, auto-deploy to STAGE
+//   prod           : test, build, push, MANUAL APPROVAL, deploy to PROD
+//
+// No credential is stored here. Jenkins credentials referenced by ID:
+//   amy-registry          username/password  container registry login
+//   amy-deploy-ssh        SSH private key    deploy user on target hosts
+//   amy-<env>-env         secret file        .env for that environment
+// Jenkins global env vars (Manage Jenkins > System):
+//   AMY_REGISTRY, AMY_DEV_HOST, AMY_STAGE_HOST, AMY_PROD_HOST
+
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '30'))
+    timeout(time: 60, unit: 'MINUTES')
+  }
+
+  environment {
+    IMAGE_TAG = "${env.BRANCH_NAME.replaceAll('[^A-Za-z0-9_.-]', '-')}-${env.GIT_COMMIT?.take(8) ?: 'local'}"
+    COMPOSE_FILE_BASE = 'AMY-Deployment/docker/docker-compose.yml'
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+        sh 'git log -1 --oneline'
+      }
+    }
+
+    stage('Quality gates') {
+      parallel {
+        stage('Backend: lint + tests') {
+          steps {
+            sh 'AMY-Deployment/jenkins/scripts/backend-ci.sh'
+          }
+          post {
+            always {
+              junit allowEmptyResults: true, testResults: 'AMY-backend/reports/junit.xml'
+            }
+          }
+        }
+        stage('Frontend: typecheck + tests + build') {
+          steps {
+            sh 'AMY-Deployment/jenkins/scripts/frontend-ci.sh'
+          }
+        }
+      }
+    }
+
+    stage('Security checks') {
+      steps {
+        sh 'AMY-Deployment/jenkins/scripts/security-scan.sh'
+      }
+    }
+
+    stage('Build images') {
+      steps {
+        sh 'AMY-Deployment/jenkins/scripts/build-images.sh "$IMAGE_TAG"'
+      }
+    }
+
+    stage('Push images') {
+      when { anyOf { branch 'dev'; branch 'stage'; branch 'prod' } }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'amy-registry',
+                                          usernameVariable: 'REGISTRY_USER',
+                                          passwordVariable: 'REGISTRY_PASSWORD')]) {
+          sh 'AMY-Deployment/jenkins/scripts/push-images.sh "$IMAGE_TAG"'
+        }
+      }
+    }
+
+    stage('Deploy DEV') {
+      when { branch 'dev' }
+      steps {
+        deployTo('dev', env.AMY_DEV_HOST)
+      }
+    }
+
+    stage('Deploy STAGE') {
+      when { branch 'stage' }
+      steps {
+        deployTo('stage', env.AMY_STAGE_HOST)
+      }
+    }
+
+    stage('Approve PROD') {
+      when { branch 'prod' }
+      steps {
+        timeout(time: 24, unit: 'HOURS') {
+          input message: "Deploy ${env.IMAGE_TAG} to PRODUCTION?",
+                ok: 'Deploy to production',
+                submitter: 'amy-release-managers'
+        }
+      }
+    }
+
+    stage('Deploy PROD') {
+      when { branch 'prod' }
+      steps {
+        deployTo('prod', env.AMY_PROD_HOST)
+      }
+    }
+  }
+
+  post {
+    always {
+      sh 'docker image prune -f >/dev/null 2>&1 || true'
+    }
+    failure {
+      echo "Pipeline failed on ${env.BRANCH_NAME} (${env.IMAGE_TAG})."
+    }
+  }
+}
+
+def deployTo(String environmentName, String host) {
+  if (!host?.trim()) {
+    error("Target host for ${environmentName} is not configured (AMY_${environmentName.toUpperCase()}_HOST).")
+  }
+  withCredentials([file(credentialsId: "amy-${environmentName}-env", variable: 'ENV_FILE')]) {
+    sshagent(credentials: ['amy-deploy-ssh']) {
+      sh "AMY-Deployment/scripts/deploy.sh '${environmentName}' '${host}' \"\$IMAGE_TAG\" \"\$ENV_FILE\""
+    }
+  }
+}

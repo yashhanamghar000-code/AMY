@@ -1,0 +1,76 @@
+# AMY full stack. From the repository root:
+#   docker compose -f AMY-Deployment/docker/docker-compose.yml up --build
+# Open http://localhost:8080
+#
+# Configuration comes from the shell or AMY-Deployment/docker/.env
+# (gitignored; template: AMY-Deployment/environments/dev/.env.example).
+# No real credential belongs in this file.
+
+name: amy
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ctons_amy}
+      POSTGRES_USER: ${POSTGRES_USER:-amy}
+      # Local-only default; stage/prod must set POSTGRES_PASSWORD.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-amy-local-dev-only}
+    volumes:
+      - amy_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ${AMY_REGISTRY:-local}/amy-backend:${AMY_IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: AMY-Deployment/docker/backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      MOCK_MODE: ${MOCK_MODE:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-amy}:${POSTGRES_PASSWORD:-amy-local-dev-only}@postgres:5432/${POSTGRES_DB:-ctons_amy}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      AI_PROVIDER: ${AI_PROVIDER:-claude}
+      AI_IMAGE_PROVIDER: ${AI_IMAGE_PROVIDER:-mock}
+      AI_MODEL: ${AI_MODEL:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+      # Secrets: passed through from the environment, never stored here.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      LINKEDIN_ACCESS_TOKEN: ${LINKEDIN_ACCESS_TOKEN:-}
+      LINKEDIN_AUTHOR_URN: ${LINKEDIN_AUTHOR_URN:-}
+      LINKEDIN_API_VERSION: ${LINKEDIN_API_VERSION:-}
+    volumes:
+      - amy_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  frontend:
+    image: ${AMY_REGISTRY:-local}/amy-frontend:${AMY_IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: AMY-Deployment/docker/frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${AMY_HTTP_PORT:-8080}:8080"
+
+volumes:
+  amy_postgres_data:
+  amy_storage:

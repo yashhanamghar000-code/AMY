@@ -1,0 +1,65 @@
+from app.orchestrator.router import CommandRouter
+
+
+def test_research_command():
+    router = CommandRouter()
+
+    result = router.classify(
+        "Research AI agent trends"
+    )
+
+    assert result == "RESEARCH"
+
+
+def test_competitor_command():
+    router = CommandRouter()
+
+    result = router.classify(
+        "Find what our competitors are posting"
+    )
+
+    assert result == "COMPETITOR_RESEARCH"
+
+
+def test_keyword_command():
+    router = CommandRouter()
+
+    result = router.classify(
+        "Find keywords and hashtags for AI automation"
+    )
+
+    assert result == "KEYWORD_RESEARCH"
+
+
+def test_general_command():
+    router = CommandRouter()
+
+    result = router.classify(
+        "Show me my dashboard"
+    )
+
+    assert result == "GENERAL"
+
+def test_content_request_mentioning_publishing_is_content():
+    router = CommandRouter()
+
+    result = router.classify(
+        "Write a LinkedIn post about publishing workflows"
+    )
+
+    assert result == "CONTENT_GENERATION"
+
+
+def test_schedule_command_still_detected():
+    router = CommandRouter()
+
+    assert router.classify("Schedule the post for tomorrow") == "LINKEDIN_SCHEDULE"
+
+
+def test_creative_request_not_hijacked_by_content_rule():
+    router = CommandRouter()
+
+    assert (
+        router.classify("Create an image for the LinkedIn post")
+        == "CREATIVE_GENERATION"
+    )

@@ -1,0 +1,42 @@
+{
+  "company_name": "CTons Solutions",
+  "description": "CTons Solutions is a technology company focused on AI, software development, automation and digital transformation.",
+  "industry": "Technology",
+  "target_audience": [
+    "Founders",
+    "CEOs",
+    "CTOs",
+    "Business Leaders",
+    "Technology Decision Makers"
+  ],
+  "services": [
+    "Artificial Intelligence",
+    "AI Agents",
+    "Business Automation",
+    "Software Development",
+    "Digital Transformation"
+  ],
+  "content_pillars": [
+    "AI",
+    "AI Agents",
+    "Automation",
+    "Software Development",
+    "Business Technology",
+    "Digital Transformation"
+  ],
+  "brand_voice": "Professional, educational, practical, thought-leadership oriented and technical without being difficult to understand.",
+  "preferred_cta": "End with a useful question or discussion-oriented CTA.",
+  "preferred_hashtags": [
+    "#AI",
+    "#ArtificialIntelligence",
+    "#AIAgents",
+    "#Automation",
+    "#Technology"
+  ],
+  "topics_to_avoid": [
+    "Generic motivational content",
+    "Unverified statistics",
+    "Fake case studies"
+  ],
+  "visual_style": "Modern professional technology aesthetic, clean composition, premium B2B visual style."
+}

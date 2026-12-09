@@ -1,0 +1,2 @@
+# Kept for tools that expect a root requirements file.
+-r requirements/base.txt

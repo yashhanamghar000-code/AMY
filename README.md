@@ -1,39 +1,93 @@
-# CTons JARVIS (CTons AMY)
+# AMY — CTons AI LinkedIn Manager
 
-AI-Powered LinkedIn Marketing & Research Agent Operating System.
+AMY is an AI marketing operator for CTons Solutions. You type (or say) what you
+want ("Research AI agent trends", "Write a LinkedIn post about automation");
+AMY routes it to specialist agents (research, competitor, keyword, content,
+creative, LinkedIn), keeps a human approval step, and publishes or schedules
+on LinkedIn.
 
-## Purpose
+> Status: working prototype. Mock mode (default) runs fully offline. Real AI
+> (Claude by default) and LinkedIn need keys. Data is kept in memory for now.
 
-CTons AMY is a local AI command center for CTons Solutions, combining a voice
-assistant (AMY), multi-agent orchestration, LinkedIn automation, research and
-content tooling into a single operating system.
+## Repository layout
 
-## Folder Structure
+```
+AMI/  (this repository)
+├── AMY-backend/      FastAPI API, agents, provider-independent AI layer
+├── AMY-frontend/     React + TypeScript command center
+├── AMY-Deployment/   Docker, docker compose, nginx, Jenkins, environments
+├── AMY-A&D/          Analysis & design: audit, HLD/LLD, ADRs, plans
+└── .github/          CI workflows
+```
 
-See `PROJECT_STRUCTURE.md` for the complete repository tree.
+Each folder has its own `README.md` and `CLAUDE.md`.
 
-- `backend/` - FastAPI backend, agents, orchestrator, services, database models
-- `frontend/` - React dashboard
-- `prompts/` - Agent and system prompt templates
-- `database/` - Database migrations, seeds, schema docs
-- `storage/` - Local file storage (generated assets, uploads, logs)
-- `scripts/` - Setup, start/stop, and database utility scripts
-- `docs/` - Architecture, API, agent, and deployment documentation
-- `tests/` - End-to-end tests and fixtures
-- `docker/` - Container definitions
+## Run it
 
-## Future Implementation Phases
+### Option A — Docker (everything)
 
-1. Backend foundation (FastAPI app, config, database models, migrations)
-2. Agent framework (base agent, registry, orchestrator, task manager)
-3. Individual agents (research, competitor, keyword, content, creative, linkedin, analytics)
-4. Provider integrations (OpenAI, LinkedIn, search, voice, wake word, storage)
-5. Voice pipeline (wake word, STT, TTS, voice session management)
-6. Scheduler and workflow engine
-7. Frontend dashboard (pages, components, hooks, stores, API clients)
-8. WebSocket real-time updates and agent activity visualization
-9. Human approval workflows and audit logging
-10. Analytics and memory subsystems
+```bash
+docker compose -f AMY-Deployment/docker/docker-compose.yml up --build
+```
 
-This repository currently contains only the project skeleton. No application
-functionality has been implemented yet.
+Open http://localhost:8080.
+
+### Option B — local dev (Windows PowerShell)
+
+```powershell
+cd AMY-backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements\dev.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In a second terminal:
+
+```powershell
+cd AMY-frontend
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173 (API docs: http://127.0.0.1:8000/docs).
+Shortcut: `AMY-Deployment\scripts\windows\setup.bat`, then `start_amy.bat`.
+
+### Option B — local dev (macOS/Linux)
+
+```bash
+cd AMY-backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements/dev.txt
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+```bash
+cd AMY-frontend && npm ci && npm run dev
+```
+
+## Configuration
+
+Copy `AMY-backend/.env.example` to `AMY-backend/.env`. Keep `MOCK_MODE=true`
+to run without keys. For real AI set `MOCK_MODE=false`, `AI_PROVIDER=claude`
+and `ANTHROPIC_API_KEY`. `AI_PROVIDER` can also be `openai` or `gemini`;
+AWS Bedrock is planned. Keys stay on the server, and users never see which
+provider is used. Never commit `.env`.
+
+## Branches
+
+`feature/*` → `dev` → `stage` → `prod` (default). Jenkins deploys `dev`/`stage`
+automatically and `prod` after manual approval. See
+`AMY-Deployment/deployment-docs/BRANCHING_STRATEGY.md`.
+
+## Tests
+
+```bash
+cd AMY-backend && .venv/bin/python -m pytest -q
+```
+
+```bash
+cd AMY-frontend && npm run typecheck && npm test && npm run build
+```
+
+## Documentation
+
+Start with `AMY-A&D/README.md`: the audit, HLD, LLD, ADRs, API design, and
+migration map and progress.
