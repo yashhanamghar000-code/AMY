@@ -3,30 +3,25 @@
 ## Strategy
 | Level | Tooling | Scope |
 |---|---|---|
-| Backend unit | pytest | router, AI mock provider, AI factory/config, AI manager (retry/timeout), Claude provider with fake SDK client |
-| Backend integration | pytest + FastAPI TestClient | command → agent → post → review → approve → schedule → publish; security guards; legacy alias; cancel; profile loading |
-| Frontend unit | Vitest | API client (envelopes, errors, timeout/network), reducer, agent detection |
-| Frontend integration | Vitest + Testing Library | App renders, sends command, tracks task to completion; backend-down message |
-| E2E (manual/scripted) | Playwright | Real backend + Vite dev server; real Docker stack via nginx |
-| Static | ruff (new layers), tsc | |
+| Backend unit | pytest | router, topic extraction, AI layer (mock, factory, manager, Claude with fake client) |
+| Backend integration | pytest + TestClient | auth (sign-up, login, weak/duplicate, password change, tampered token, rate limit), command → post → edit → approve → publish/schedule, tenant isolation, roles, invitations, plan limits (402), LinkedIn demo connection, scheduler claims once, Stripe webhook signature, assets, WebSocket auth, Redis queue + worker (fakeredis) |
+| Frontend | Vitest + Testing Library | API client (workspace header, 401 handling), reducer, routing, roles, calendar grid, App (login redirect, onboarding gate, command flow) |
+| E2E | Playwright | Real API + separate worker + Redis + PostgreSQL + Vite |
 
-All automated tests run offline in mock mode (`tests/conftest.py` forces
-`MOCK_MODE=true`, `AI_PROVIDER=mock`).
+Tests run offline in mock mode. Each backend test gets a fresh database
+(SQLite file, or PostgreSQL when `AMY_TEST_DATABASE_URL` is set).
 
-## Results (2026-12-09, branch dev)
+## Results (2026-12-10, branch dev)
 | Check | Result |
 |---|---|
-| `python -m pytest -q` (AMY-backend) | **37 passed** |
-| `ruff check` on new/changed backend layers | **pass** |
-| `npm run typecheck` | **pass** |
-| `npm test` (Vitest) | **11 passed** |
-| `npm run build` | **pass** |
-| Playwright E2E vs dev servers (5173 → 8000) | **pass**: 2 commands, both reach "completed", 16 WS frames, 0 console errors |
-| `docker compose build` + `up` | **pass** (built with sandbox CA injected only for verification); 3 containers healthy; non-root users confirmed |
-| Playwright E2E vs Docker stack (:8080 via nginx incl. WS) | **pass**, 0 console errors |
-| DB schema create + seed on PostgreSQL 16 | **pass** (without pgvector type) |
-| Jenkinsfile | **not verified** (no Jenkins available) |
-| Real AI providers (Claude/OpenAI/Gemini) | **not verified** (no keys); Claude request shape unit-tested with a fake client |
-
-## Not covered yet
-Real LinkedIn publishing, real AI calls, load tests, accessibility audit, mypy on whole backend (pre-existing errors).
+| `python -m pytest -q` (SQLite) | **72 passed** |
+| Same suite on PostgreSQL 16 | **pass** |
+| `ruff check app tests scripts seed.py alembic` | **pass** |
+| `alembic upgrade head` + `alembic check` (PostgreSQL, SQLite) | **pass**, no drift |
+| `npm run typecheck`, `npm test` (19), `npm run build` | **pass** |
+| Playwright walkthrough: sign-up → onboarding → command → LinkedIn (demo) → image → approve → publish → schedule → calendar → invite → second user joins as editor (no publish rights) → third company sees no data | **pass**, no page errors |
+| Worker scheduler publishes a due post | **pass** |
+| `docker compose config` dev/stage/prod | **pass** |
+| Docker image build / compose up | **not run** in this session (no Docker daemon) |
+| Real Claude, LinkedIn OAuth, Google, Stripe, SMTP, S3 | **not verified** (no keys) |
+| Jenkinsfile | **not verified** (no Jenkins) |

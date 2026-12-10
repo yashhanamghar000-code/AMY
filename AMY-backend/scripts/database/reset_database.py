@@ -11,18 +11,19 @@ import argparse
 import asyncio
 import sys
 
-import app.models  # noqa: F401  (registers every table on Base.metadata)
+import app.db.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.config import get_settings
-from app.database.base import Base
-from app.database.session import engine
+from app.db.base import Base
+from app.db.session import dispose_engine, get_engine
 
 PROTECTED_ENVS = {"stage", "staging", "prod", "production"}
 
 
 async def reset_database() -> None:
-    async with engine.begin() as connection:
+    async with get_engine().begin() as connection:
         await connection.run_sync(Base.metadata.drop_all)
         await connection.run_sync(Base.metadata.create_all)
+    await dispose_engine()
 
 
 def main() -> int:

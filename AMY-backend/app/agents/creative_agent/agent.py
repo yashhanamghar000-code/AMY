@@ -1,16 +1,20 @@
+import html
 import logging
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from app.agents.base_agent import BaseAgent
+from app.agents.brand import company_name, load_profile, render
 from app.agents.creative_agent.prompts import SYSTEM_PROMPT
 from app.agents.creative_agent.schemas import CreativeResult
-from app.core.config import get_settings
 from app.ai.manager import get_ai_manager
-from app.repositories.in_memory_store import store
-
+from app.core.config import get_settings
+from app.core.tenancy import current_workspace_id
+from app.repositories import get_store
+from app.storage_backends import get_storage
 
 logger = logging.getLogger(__name__)
 
@@ -60,40 +64,25 @@ class CreativeAgent(BaseAgent):
 
         start = time.perf_counter()
 
-        post_id = str(
-            input_data.get(
-                "post_id",
-                "",
-            )
-        ).strip()
+        post_id = str(input_data.get("post_id", "")).strip()
 
         if not post_id:
-
             self.status = "FAILED"
+            raise ValueError("post_id is required.")
 
-            raise ValueError(
-                "post_id is required."
-            )
+        store = get_store()
 
-        post = store.get_post(
-            post_id
-        )
+        post = await store.get_post(post_id)
 
         if post is None:
-
             self.status = "FAILED"
-
-            raise ValueError(
-                "Post not found."
-            )
+            raise ValueError("Post not found.")
 
         try:
 
             settings = get_settings()
-
-            # -------------------------------------------------
-            # Generate visual concept
-            # -------------------------------------------------
+            profile = await load_profile()
+            style = profile.get("visual_style") or "Modern, professional, clean composition"
 
             post_text = (
                 f"Title: {post.get('title', '')}\n"
@@ -102,187 +91,32 @@ class CreativeAgent(BaseAgent):
                 f"CTA: {post.get('cta', '')}\n"
             )
 
+            asset_id = str(uuid4())
+            tmp_dir = Path(tempfile.mkdtemp(prefix="amy-img-"))
+
             if settings.mock_mode:
 
-                concept = (
-                    "A premium B2B technology visual "
-                    "showing an AI agent coordinating "
-                    "multiple business systems."
+                concept = post.get("visual_concept") or f"A visual for: {post.get('title', '')}"
+                image_prompt = f"{concept} Style: {style}. No unnecessary text."
+                local_path = tmp_dir / f"{asset_id}.svg"
+                local_path.write_text(
+                    _mock_svg(company_name(profile), post.get("title", "")), encoding="utf-8"
                 )
-
-                image_prompt = (
-                    "Create a premium professional "
-                    "LinkedIn technology visual about "
-                    "AI agents coordinating multiple "
-                    "business workflows. Modern B2B "
-                    "aesthetic, clean dark background, "
-                    "subtle luminous interface elements, "
-                    "strong visual hierarchy, no clutter, "
-                    "no unnecessary text."
-                )
-
-                # Create a simple SVG mock asset.
-
-                asset_id = str(
-                    uuid4()
-                )
-
-                output_dir = (
-                    settings.storage_path
-                    / "generated"
-                    / "images"
-                )
-
-                output_dir.mkdir(
-                    parents=True,
-                    exist_ok=True,
-                )
-
-                output_path = (
-                    output_dir
-                    / f"{asset_id}.svg"
-                )
-
-                svg = f"""
-<svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="1024"
-    height="1024"
-    viewBox="0 0 1024 1024"
->
-    <rect
-        width="1024"
-        height="1024"
-        fill="#0b1020"
-    />
-
-    <circle
-        cx="512"
-        cy="400"
-        r="150"
-        fill="none"
-        stroke="#5eead4"
-        stroke-width="5"
-    />
-
-    <circle
-        cx="512"
-        cy="400"
-        r="95"
-        fill="none"
-        stroke="#60a5fa"
-        stroke-width="4"
-    />
-
-    <text
-        x="512"
-        y="410"
-        text-anchor="middle"
-        fill="#ffffff"
-        font-family="Arial, sans-serif"
-        font-size="42"
-        font-weight="bold"
-    >
-        AI AGENTS
-    </text>
-
-    <line
-        x1="360"
-        y1="560"
-        x2="230"
-        y2="700"
-        stroke="#60a5fa"
-        stroke-width="5"
-    />
-
-    <line
-        x1="664"
-        y1="560"
-        x2="794"
-        y2="700"
-        stroke="#60a5fa"
-        stroke-width="5"
-    />
-
-    <rect
-        x="120"
-        y="700"
-        width="220"
-        height="90"
-        rx="20"
-        fill="#111827"
-        stroke="#60a5fa"
-        stroke-width="3"
-    />
-
-    <text
-        x="230"
-        y="755"
-        text-anchor="middle"
-        fill="#ffffff"
-        font-family="Arial, sans-serif"
-        font-size="24"
-    >
-        BUSINESS
-    </text>
-
-    <rect
-        x="684"
-        y="700"
-        width="220"
-        height="90"
-        rx="20"
-        fill="#111827"
-        stroke="#60a5fa"
-        stroke-width="3"
-    />
-
-    <text
-        x="794"
-        y="755"
-        text-anchor="middle"
-        fill="#ffffff"
-        font-family="Arial, sans-serif"
-        font-size="24"
-    >
-        AUTOMATION
-    </text>
-</svg>
-"""
-
-                output_path.write_text(
-                    svg,
-                    encoding="utf-8",
-                )
-
-                asset = {
-                    "id": asset_id,
-                    "post_id": post_id,
-                    "asset_type": "image",
-                    "file_path": str(
-                        output_path
-                    ),
-                    "mime_type": "image/svg+xml",
-                    "provider": "mock",
-                    "created_at": time.time(),
-                }
+                mime_type = "image/svg+xml"
+                provider = "mock"
 
             else:
 
                 ai = get_ai_manager()
 
                 prompt = f"""
-Create a professional LinkedIn visual concept.
+Create a professional LinkedIn visual concept for {company_name(profile)}.
 
 POST:
 {post_text}
 
-CTONS VISUAL STYLE:
-Modern
-Professional
-Premium B2B technology
-Clean composition
-Strong hierarchy
+VISUAL STYLE:
+{style}
 
 Do not create a generic stock photo.
 
@@ -293,77 +127,47 @@ image_prompt
 aspect_ratio
 """
 
-                response = (
-                    await ai.generate_json(
-                        instructions=SYSTEM_PROMPT,
-                        input_text=prompt,
-                        schema_name="creative_concept",
-                        schema=CREATIVE_SCHEMA,
-                        use_web_search=False,
-                    )
+                response = await ai.generate_json(
+                    instructions=render(SYSTEM_PROMPT, profile),
+                    input_text=prompt,
+                    schema_name="creative_concept",
+                    schema=CREATIVE_SCHEMA,
+                    use_web_search=False,
                 )
 
-                concept_data = response[
-                    "data"
-                ]
+                concept_data = response["data"]
+                concept = concept_data["concept"]
+                image_prompt = concept_data["image_prompt"]
 
-                concept = concept_data[
-                    "concept"
-                ]
-
-                image_prompt = concept_data[
-                    "image_prompt"
-                ]
-
-                asset_id = str(
-                    uuid4()
+                # Image backend is chosen by AI_IMAGE_PROVIDER.
+                generated = await ai.generate_image(
+                    prompt=image_prompt,
+                    output_path=tmp_dir / f"{asset_id}.png",
                 )
+                local_path = Path(generated.file_path)
+                mime_type = generated.mime_type
+                provider = "ai"
 
-                output_dir = (
-                    settings.storage_path
-                    / "generated"
-                    / "images"
-                )
+            extension = local_path.suffix or ".png"
+            key = f"workspaces/{current_workspace_id()}/images/{asset_id}{extension}"
+            await get_storage().save(local_path, key, mime_type)
 
-                output_path = (
-                    output_dir
-                    / f"{asset_id}.png"
-                )
-
-                # Image backend is chosen by AI_IMAGE_PROVIDER
-                # (mock -> SVG placeholder, openai -> PNG).
-                generated = (
-                    await ai.generate_image(
-                        prompt=image_prompt,
-                        output_path=output_path,
-                    )
-                )
-
-                asset = {
+            asset = await store.add_asset(
+                {
                     "id": asset_id,
                     "post_id": post_id,
                     "asset_type": "image",
-                    "file_path": generated.file_path,
-                    "mime_type": generated.mime_type,
-                    "provider": "ai",
+                    "storage_key": key,
+                    "mime_type": mime_type,
+                    "provider": provider,
+                    "concept": concept,
                     "created_at": time.time(),
                 }
-
-            # -------------------------------------------------
-            # Save asset
-            # -------------------------------------------------
-
-            store.add_asset(
-                asset
             )
 
-            duration_ms = int(
-                (
-                    time.perf_counter()
-                    - start
-                )
-                * 1000
-            )
+            await store.update_post(post_id, image_asset_id=asset_id)
+
+            duration_ms = int((time.perf_counter() - start) * 1000)
 
             self.status = "COMPLETED"
 
@@ -373,9 +177,7 @@ aspect_ratio
                 image_prompt=image_prompt,
                 aspect_ratio="1:1",
                 asset_id=asset["id"],
-                asset_path=asset[
-                    "file_path"
-                ],
+                asset_path=f"/api/v1/assets/{asset_id}/file",
             )
 
             return {
@@ -390,8 +192,28 @@ aspect_ratio
 
             self.status = "FAILED"
 
-            logger.exception(
-                "Creative agent failed."
-            )
+            logger.exception("Creative agent failed.")
 
             raise
+
+
+def _mock_svg(company: str, title: str) -> str:
+    """Placeholder image used in mock mode (text is HTML-escaped)."""
+
+    company = html.escape(company[:40])
+    lines = [html.escape(title[i : i + 34]) for i in range(0, min(len(title), 102), 34)] or [""]
+    text = "".join(
+        f'<text x="512" y="{430 + n * 56}" text-anchor="middle" fill="#ffffff" '
+        f'font-family="Arial, sans-serif" font-size="40" font-weight="bold">{line}</text>'
+        for n, line in enumerate(lines)
+    )
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">'
+        '<rect width="1024" height="1024" fill="#0b1020"/>'
+        '<circle cx="512" cy="300" r="120" fill="none" stroke="#5eead4" stroke-width="5"/>'
+        '<circle cx="512" cy="300" r="75" fill="none" stroke="#60a5fa" stroke-width="4"/>'
+        f"{text}"
+        f'<text x="512" y="900" text-anchor="middle" fill="#94a3b8" '
+        f'font-family="Arial, sans-serif" font-size="28">{company}</text>'
+        "</svg>"
+    )

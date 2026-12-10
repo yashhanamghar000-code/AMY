@@ -18,13 +18,14 @@ flowchart LR
 
 Each host runs `docker compose` with `docker/docker-compose.yml` +
 `environments/<env>/docker-compose.override.yml` and a `.env` delivered from a
-Jenkins secret file (mode 600). Only the frontend (nginx :8080) is published;
+Jenkins secret file (mode 600). Services: postgres, redis, backend (API; applies Alembic migrations on start),
+worker (agents + scheduler; scale with `--scale worker=N`), frontend. Only the frontend (nginx :8080) is published;
 TLS termination is expected in front (load balancer or host nginx).
 
 | Env | Branch | Deploy | MOCK_MODE | Notes |
 |---|---|---|---|---|
 | dev | `dev` | automatic | true (default) | may run with test keys |
-| stage | `stage` | automatic | false | production-like, test LinkedIn account |
+| stage | `stage` | automatic | false | production-like; needs `SECRET_KEY`, LinkedIn app, optional Stripe test keys |
 | prod | `prod` | manual approval (`amy-release-managers`) | false | default branch |
 
 Rollback: redeploy the previous image tag (`deploy.sh <env> <host> <old-tag> <env-file>`).

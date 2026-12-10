@@ -1,8 +1,13 @@
 import type { ReactNode } from "react";
 
-import { CommandCenterProvider } from "../../contexts/CommandCenterContext";
+import { AuthProvider } from "../../contexts/AuthContext";
+import { RouterProvider } from "../router";
 
 /** Composition root for global React context providers. */
 export function AppProviders({ children }: { children: ReactNode }) {
-  return <CommandCenterProvider>{children}</CommandCenterProvider>;
+  return (
+    <RouterProvider>
+      <AuthProvider>{children}</AuthProvider>
+    </RouterProvider>
+  );
 }

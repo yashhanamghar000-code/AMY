@@ -8,6 +8,15 @@ services:
         limits:
           cpus: "1.0"
           memory: 1g
+  worker:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+  redis:
+    restart: always
   frontend:
     restart: always
   postgres:

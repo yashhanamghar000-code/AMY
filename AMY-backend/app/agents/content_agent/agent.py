@@ -4,13 +4,13 @@ from typing import Any
 from uuid import uuid4
 
 from app.agents.base_agent import BaseAgent
+from app.agents.brand import brand_block, company_name, load_profile, render
 from app.agents.content_agent.prompts import SYSTEM_PROMPT
 from app.agents.content_agent.schemas import ContentResult
-from app.core.config import get_settings
 from app.ai.manager import get_ai_manager
-from app.repositories.in_memory_store import store
+from app.core.config import get_settings
+from app.repositories import get_store
 from app.services.memory_service import memory_service
-
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +76,7 @@ class ContentAgent(BaseAgent):
 
     display_name = "Content Agent"
 
-    version = "3.0.0"
+    version = "4.0.0"
 
     capabilities = [
         "CONTENT_GENERATION",
@@ -94,151 +94,73 @@ class ContentAgent(BaseAgent):
 
         start = time.perf_counter()
 
-        topic = str(
-            input_data.get(
-                "topic",
-                "",
-            )
-        ).strip()
+        topic = str(input_data.get("topic", "")).strip()
 
         if not topic:
-
             self.status = "FAILED"
+            raise ValueError("A content topic is required.")
 
-            raise ValueError(
-                "A content topic is required."
-            )
+        store = get_store()
 
         try:
 
             settings = get_settings()
 
-            # -------------------------------------------------
-            # Get CTons profile
-            # -------------------------------------------------
+            profile = await load_profile()
+            company = company_name(profile)
 
-            profile = (
-                store.get_company_profile()
-            )
+            memories = await memory_service.search(topic, limit=5)
+            memory_context = "\n\n".join(item["content"] for item in memories)
 
-            # -------------------------------------------------
-            # Retrieve relevant memory
-            # -------------------------------------------------
-
-            memories = memory_service.search(
-                topic,
-                limit=5,
-            )
-
-            memory_context = "\n\n".join(
-                item["content"]
-                for item in memories
-            )
-
-            # -------------------------------------------------
-            # Retrieve latest research
-            # -------------------------------------------------
-
-            research_reports = (
-                store.list_research()
-            )
-
-            latest_research = (
-                research_reports[-1]
-                if research_reports
-                else None
-            )
+            research_reports = await store.list_research(limit=1)
+            latest_research = research_reports[-1] if research_reports else None
 
             research_context = ""
-
-            sources = []
+            sources: list[str] = []
 
             if latest_research:
-
-                research_data = (
-                    latest_research.get(
-                        "result",
-                        {},
-                    )
-                )
-
-                research_context = (
-                    str(research_data)
-                )
-
-                for source in research_data.get(
-                    "sources",
-                    [],
-                ):
+                research_data = latest_research.get("result", {}) or {}
+                research_context = str(research_data)
+                for source in research_data.get("sources", []):
                     url = source.get("url")
-
                     if url:
                         sources.append(url)
 
             # =================================================
-            # MOCK MODE
+            # MOCK MODE - deterministic sample built from the profile
             # =================================================
 
             if settings.mock_mode:
 
+                audience = ", ".join(profile.get("target_audience") or []) or "business leaders"
+                hashtags = list(profile.get("preferred_hashtags") or [])[:4] or [
+                    "#Business",
+                    "#Innovation",
+                    "#Leadership",
+                ]
+
                 result = ContentResult(
                     content_type="linkedin_post",
-
-                    title=(
-                        "AI Agents Are Changing "
-                        "How Businesses Automate Work"
-                    ),
-
+                    title=f"{company}: {topic[:80]}",
                     hook=(
-                        "Most businesses don't need "
-                        "more software. They need "
-                        "smarter ways to connect the "
-                        "software they already use."
+                        f"Most {audience.split(',')[0].strip().lower()} don't need more noise. "
+                        "They need ideas they can act on this week."
                     ),
-
                     body=(
-                        "AI agents are changing that.\n\n"
-                        "Instead of following a fixed "
-                        "automation every time, an AI agent "
-                        "can understand a goal, decide which "
-                        "tools to use and adapt its workflow "
-                        "to the situation.\n\n"
-                        "For businesses, that creates an "
-                        "interesting opportunity: automate "
-                        "work that previously required "
-                        "human coordination.\n\n"
-                        "The real value isn't AI for the sake "
-                        "of AI.\n\n"
-                        "It's removing repetitive work so "
-                        "teams can focus on decisions, "
-                        "customers and growth."
+                        f"Here is how we at {company} think about it.\n\n"
+                        "1. Start from the problem your customer feels, not the technology.\n\n"
+                        "2. Make one small change you can measure.\n\n"
+                        "3. Share what you learn - including what did not work.\n\n"
+                        "Progress comes from consistent, practical steps."
                     ),
-
-                    cta=(
-                        "Where do you think AI agents "
-                        "will create the biggest impact "
-                        "in business?"
-                    ),
-
-                    keywords=[
-                        "AI agents",
-                        "business automation",
-                        "enterprise AI",
-                    ],
-
-                    hashtags=[
-                        "#AI",
-                        "#AIAgents",
-                        "#Automation",
-                        "#ArtificialIntelligence",
-                    ],
-
+                    cta=profile.get("preferred_cta")
+                    or "What is the one step your team will take this month?",
+                    keywords=(profile.get("content_pillars") or [topic])[:3],
+                    hashtags=hashtags,
                     visual_concept=(
-                        "A professional visual showing "
-                        "an AI agent coordinating multiple "
-                        "business systems."
+                        profile.get("visual_style")
+                        or "A clean, professional visual that illustrates the post's main idea."
                     ),
-
                     sources_used=sources,
                 )
 
@@ -248,43 +170,7 @@ class ContentAgent(BaseAgent):
 
             else:
 
-                ai = (
-                    get_ai_manager()
-                )
-
-                profile_context = f"""
-COMPANY PROFILE:
-
-Company:
-{profile["company_name"]}
-
-Description:
-{profile["description"]}
-
-Industry:
-{profile["industry"]}
-
-Target Audience:
-{profile["target_audience"]}
-
-Services:
-{profile["services"]}
-
-Content Pillars:
-{profile["content_pillars"]}
-
-Brand Voice:
-{profile["brand_voice"]}
-
-Preferred CTA:
-{profile["preferred_cta"]}
-
-Preferred Hashtags:
-{profile["preferred_hashtags"]}
-
-Visual Style:
-{profile["visual_style"]}
-"""
+                ai = get_ai_manager()
 
                 prompt = f"""
 Create one original LinkedIn post.
@@ -292,20 +178,19 @@ Create one original LinkedIn post.
 TOPIC:
 {topic}
 
-{profile_context}
+{brand_block(profile)}
 
 RELEVANT MEMORY:
-{memory_context}
+{memory_context or "-"}
 
 LATEST RESEARCH:
-{research_context}
+{research_context or "-"}
 
 Requirements:
 
 - Strong opening hook
-- Practical value
-- Professional tone
-- CTons perspective
+- Practical value for the target audience
+- {company}'s perspective and brand voice
 - Natural language
 - Useful CTA
 - Relevant keywords
@@ -318,64 +203,36 @@ Requirements:
 Keep the post suitable for LinkedIn.
 """
 
-                response = (
-                    await ai.generate_json(
-                        instructions=SYSTEM_PROMPT,
-                        input_text=prompt,
-                        schema_name="content_result",
-                        schema=CONTENT_SCHEMA,
-                        use_web_search=False,
-                    )
+                response = await ai.generate_json(
+                    instructions=render(SYSTEM_PROMPT, profile),
+                    input_text=prompt,
+                    schema_name="content_result",
+                    schema=CONTENT_SCHEMA,
+                    use_web_search=False,
                 )
 
-                result = (
-                    ContentResult.model_validate(
-                        response["data"]
-                    )
-                )
+                result = ContentResult.model_validate(response["data"])
 
-            # -------------------------------------------------
-            # Store post
-            # -------------------------------------------------
+            post_id = str(uuid4())
 
-            post_id = str(
-                uuid4()
-            )
+            duration_ms = int((time.perf_counter() - start) * 1000)
 
-            duration_ms = int(
-                (
-                    time.perf_counter()
-                    - start
-                )
-                * 1000
-            )
-
-            post = {
-                "id": post_id,
-                "task_id": task_id,
-                "status": "DRAFT",
-                **result.model_dump(),
-                "created_at": time.time(),
-                "duration_ms": duration_ms,
-            }
-
-            store.add_post(post)
-
-            # -------------------------------------------------
-            # Save memory
-            # -------------------------------------------------
-
-            memory_service.save(
-                content=(
-                    f"Generated CTons LinkedIn post "
-                    f"about {topic}. "
-                    f"Hook: {result.hook}"
-                ),
-                memory_type="past_post",
-                metadata={
-                    "post_id": post_id,
+            await store.add_post(
+                {
+                    "id": post_id,
+                    "task_id": task_id,
                     "topic": topic,
-                },
+                    "status": "DRAFT",
+                    **result.model_dump(),
+                    "created_at": time.time(),
+                    "duration_ms": duration_ms,
+                }
+            )
+
+            await memory_service.save(
+                content=f"Generated LinkedIn post about {topic}. Hook: {result.hook}",
+                memory_type="past_post",
+                metadata={"post_id": post_id, "topic": topic},
             )
 
             self.status = "COMPLETED"
@@ -393,9 +250,6 @@ Keep the post suitable for LinkedIn.
 
             self.status = "FAILED"
 
-            logger.exception(
-                "Content agent failed for task %s",
-                task_id,
-            )
+            logger.exception("Content agent failed for task %s", task_id)
 
             raise

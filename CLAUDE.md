@@ -1,8 +1,10 @@
 # CLAUDE.md — AMI / AMY (repository root)
 
-AMY ("CTons AMY") is a single-operator AI marketing assistant for CTons
-Solutions' LinkedIn: natural-language commands → specialist agents (research,
-competitor, keyword, content, creative, LinkedIn) → human approval → publish/schedule.
+AMY is a multi-company (multi-tenant) AI LinkedIn marketing app: each company is a
+workspace with its own team, brand profile, LinkedIn connection and data.
+Natural-language commands → specialist agents (research, competitor, keyword,
+content, creative, LinkedIn) → human approval → publish/schedule.
+Never hardcode a company: brand data comes from the workspace's profile.
 
 ## Layout (one Git repo, no nested repos)
 
@@ -48,6 +50,8 @@ docker compose -f AMY-Deployment/docker/docker-compose.yml up --build   # http:/
 
 ## Key facts
 * API: `/api/v1/*` (legacy `/api/*` alias hidden), WebSocket `/ws`, docs `/docs`.
-* Writes need header `X-AMY-Client` (the frontend client adds it).
-* Runtime data is in memory (lost on restart); PostgreSQL schema is ready but unused.
+* Writes need header `X-AMY-Client`; requests need a session and pick the
+  workspace with `X-AMY-Workspace` (the frontend client adds all of this).
+* Data: SQLite (dev) / PostgreSQL via `DATABASE_URL`; Alembic migrations; every
+  tenant row has `workspace_id` (ADR-008). Jobs: in-process or Redis + worker (ADR-010).
 * `MOCK_MODE=true` by default: no external calls.

@@ -1,7 +1,6 @@
-from app.middleware.cors import configure_cors
 from app.core.exceptions import (
-    AMYException,
     AgentError,
+    AMYException,
     AuthenticationError,
     AuthorizationError,
     ProviderError,
@@ -14,6 +13,7 @@ from app.core.exceptions import (
     amy_exception_handler,
     unhandled_exception_handler,
 )
+from app.middleware.cors import configure_cors
 
 __all__ = [
     "AMYException",

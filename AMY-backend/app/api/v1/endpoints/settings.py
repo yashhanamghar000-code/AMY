@@ -1,18 +1,14 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.api.dependencies import WorkspaceContext, require
 from app.core.config import get_settings
 
-
-router = APIRouter(
-    prefix="/settings",
-    tags=["Settings"],
-)
+router = APIRouter(prefix="/settings", tags=["Settings"])
 
 
 @router.get("")
-async def settings():
+async def settings(ctx: WorkspaceContext = Depends(require("read"))):
     config = get_settings()
-
     return {
         "success": True,
         "data": {
@@ -20,8 +16,7 @@ async def settings():
             "app_env": config.app_env,
             "mock_mode": config.mock_mode,
             "timezone": config.timezone,
-            "wake_word_provider": config.wake_word_provider,
-            "stt_provider": config.stt_provider,
-            "tts_provider": config.tts_provider,
+            "billing_enabled": config.billing_enabled,
+            "google_login_enabled": config.google_login_enabled,
         },
     }

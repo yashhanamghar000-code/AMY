@@ -24,5 +24,5 @@ jobs:
           cache: pip
           cache-dependency-path: AMY-backend/requirements/*.txt
       - run: pip install -r requirements/dev.txt
-      - run: ruff check app/ai app/core app/repositories app/api/v1/router.py app/main.py tests scripts
+      - run: ruff check app tests scripts seed.py alembic
       - run: python -m pytest -q

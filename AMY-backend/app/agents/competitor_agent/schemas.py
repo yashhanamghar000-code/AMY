@@ -18,7 +18,7 @@ class CompetitorObservation(BaseModel):
     positioning: list[str] = Field(
         default_factory=list
     )
-    opportunities_for_ctons: list[str] = Field(
+    opportunities: list[str] = Field(
         default_factory=list
     )
 

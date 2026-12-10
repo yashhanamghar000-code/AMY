@@ -1,17 +1,17 @@
 """
 Data-access layer.
 
-Today the only implementation is the process-memory ``InMemoryStore``.
-Routers, services and agents should obtain it through ``get_store()`` so
-it can later be swapped for a PostgreSQL-backed repository
-(see AMY-A&D/architecture/LLD) without touching business code.
+``get_store()`` returns the store of the workspace bound to the current
+request or job (see app.core.tenancy). Business code never builds
+queries itself and never sees another workspace's data.
 """
 
-from app.repositories.in_memory_store import InMemoryStore, store
+from app.core.tenancy import current_workspace_id
+from app.repositories.workspace_store import WorkspaceStore
 
 
-def get_store() -> InMemoryStore:
-    return store
+def get_store() -> WorkspaceStore:
+    return WorkspaceStore(current_workspace_id())
 
 
-__all__ = ["InMemoryStore", "get_store", "store"]
+__all__ = ["WorkspaceStore", "get_store"]

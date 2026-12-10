@@ -12,7 +12,6 @@ from app.integrations.linkedin.schemas import (
     LinkedInStatus,
 )
 
-
 logger = logging.getLogger(__name__)
 
 

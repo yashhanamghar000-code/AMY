@@ -1,61 +1,80 @@
 """
-Loads the brand / company profile used by the content-producing agents.
+Company (brand) profile of a workspace.
 
-The profile is business configuration, so it lives in a JSON file
-(default ``AMY-backend/config/company_profile.json``, override with
-``COMPANY_PROFILE_PATH``) instead of being hardcoded in Python.
+Filled in by each customer during onboarding and used by every agent to
+write in that company's voice. No company is hardcoded in the code.
 """
 
-import json
-import logging
-from pathlib import Path
 from typing import Any
 
-from app.core.config import get_settings
-
-logger = logging.getLogger(__name__)
-
-
-REQUIRED_KEYS = (
-    "company_name",
-    "description",
-    "industry",
+LIST_FIELDS = (
     "target_audience",
     "services",
     "content_pillars",
-    "brand_voice",
-    "preferred_cta",
     "preferred_hashtags",
     "topics_to_avoid",
-    "visual_style",
+    "competitors",
 )
 
-# Neutral fallback so the app still starts when the file is missing.
+TEXT_FIELDS = (
+    "company_name",
+    "website",
+    "industry",
+    "description",
+    "brand_voice",
+    "preferred_cta",
+    "visual_style",
+    "language",
+    "region",
+)
+
 EMPTY_PROFILE: dict[str, Any] = {
-    "company_name": "",
-    "description": "",
-    "industry": "",
-    "target_audience": [],
-    "services": [],
-    "content_pillars": [],
-    "brand_voice": "",
-    "preferred_cta": "",
-    "preferred_hashtags": [],
-    "topics_to_avoid": [],
-    "visual_style": "",
+    **{field: "" for field in TEXT_FIELDS},
+    **{field: [] for field in LIST_FIELDS},
+    "language": "English",
 }
 
+# Fields that must be filled before onboarding counts as complete.
+REQUIRED_FOR_ONBOARDING = (
+    "company_name",
+    "industry",
+    "description",
+    "target_audience",
+    "brand_voice",
+)
 
-def load_company_profile(path: Path | None = None) -> dict[str, Any]:
-    profile_path = path or get_settings().company_profile_path
+MAX_TEXT = 2000
+MAX_ITEMS = 25
+MAX_ITEM_LEN = 200
 
-    try:
-        data = json.loads(Path(profile_path).read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        logger.warning("Company profile file not found; using an empty profile.")
-        return dict(EMPTY_PROFILE)
-    except json.JSONDecodeError:
-        logger.error("Company profile file is not valid JSON; using an empty profile.")
-        return dict(EMPTY_PROFILE)
 
-    return {**EMPTY_PROFILE, **{k: v for k, v in data.items() if k in REQUIRED_KEYS}}
+def _clean_list(value: Any) -> list[str]:
+    if isinstance(value, str):
+        value = [part for part in value.replace("\n", ",").split(",")]
+    if not isinstance(value, (list, tuple)):
+        return []
+    items: list[str] = []
+    for item in value:
+        text = str(item).strip()[:MAX_ITEM_LEN]
+        if text and text not in items:
+            items.append(text)
+    return items[:MAX_ITEMS]
+
+
+def normalize_profile(data: dict[str, Any]) -> dict[str, Any]:
+    """Return a profile with every known field, trimmed and bounded."""
+
+    profile = dict(EMPTY_PROFILE)
+    for field in TEXT_FIELDS:
+        if field in data and data[field] is not None:
+            profile[field] = str(data[field]).strip()[:MAX_TEXT]
+    for field in LIST_FIELDS:
+        if field in data:
+            profile[field] = _clean_list(data[field])
+    if not profile["language"]:
+        profile["language"] = "English"
+    return profile
+
+
+def missing_onboarding_fields(profile: dict[str, Any]) -> list[str]:
+    return [field for field in REQUIRED_FOR_ONBOARDING if not profile.get(field)]

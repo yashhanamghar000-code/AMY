@@ -1,7 +1,7 @@
 [project]
-name = "ctons-amy-backend"
-version = "0.2.0"
-description = "Backend for CTons AMY"
+name = "amy-backend"
+version = "0.3.0"
+description = "Backend for AMY, the multi-company LinkedIn marketing assistant"
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]
@@ -10,7 +10,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
-line-length = 88
+line-length = 110
 target-version = "py312"
 
 [tool.ruff.lint]

@@ -1,376 +1,215 @@
+"""
+Runs one task: picks the agent plan for the command's intent, runs the
+agents in order and records progress. Called by the job runner with the
+workspace context already bound.
+"""
+
 import asyncio
 import logging
+import re
 from typing import Any
 
-from app.agents.base_agent import BaseAgent
-from app.api.websocket import manager
+from app import events
 from app.orchestrator.agent_manager import AgentManager
 from app.orchestrator.router import CommandRouter
-from app.orchestrator.task_manager import TaskManager
-from app.scheduler.service import scheduler_service
-
+from app.orchestrator.task_manager import ACTIVE_STATUSES
+from app.repositories import get_store
 
 logger = logging.getLogger(__name__)
 
+PLANS: dict[str, list[str]] = {
+    "RESEARCH": ["research"],
+    "COMPETITOR_RESEARCH": ["competitor"],
+    "KEYWORD_RESEARCH": ["keyword"],
+    "CONTENT_GENERATION": ["content"],
+    "CREATIVE_GENERATION": ["creative"],
+    "LINKEDIN_PUBLISH": [],
+    "LINKEDIN_SCHEDULE": [],
+}
+
+# Intents that call the AI provider (count towards the plan's AI runs).
+AI_INTENTS = {
+    "RESEARCH",
+    "COMPETITOR_RESEARCH",
+    "KEYWORD_RESEARCH",
+    "CONTENT_GENERATION",
+    "CREATIVE_GENERATION",
+}
+
+UNSUPPORTED_MESSAGES = {
+    "LINKEDIN_SCHEDULE": (
+        "Scheduling by chat command is not available. Open Posts, choose an "
+        "approved post and use Schedule."
+    ),
+    "LINKEDIN_PUBLISH": (
+        "Publishing needs an approved post. Open Posts, approve the draft and "
+        "press Publish."
+    ),
+}
+
+
+def intent_uses_ai(intent: str) -> bool:
+    return intent in AI_INTENTS
+
+
+_TOPIC_PREFIX = re.compile(
+    r"^\s*(please\s+)?(can you\s+)?"
+    r"(write|create|draft|generate|make|prepare|research|analy[sz]e|suggest|find|give me)\b"
+    r"[^:]*?\b(about|on|for|regarding)\s+",
+    re.IGNORECASE,
+)
+
+
+def topic_from_command(command: str) -> str:
+    """'Write a LinkedIn post about our new rye bread' -> 'our new rye bread'."""
+
+    topic = _TOPIC_PREFIX.sub("", command, count=1).strip(" .!?")
+    return topic or command.strip()
+
 
 class TaskExecutor:
-
     def __init__(self) -> None:
-
         self.router = CommandRouter()
+        self.agent_manager = AgentManager()
 
-        self.agent_manager = (
-            AgentManager()
-        )
+    async def _input_for(self, intent: str, command: str, task: dict[str, Any]) -> dict[str, Any]:
+        store = get_store()
+        if task.get("input"):
+            return dict(task["input"])
+        if intent == "CREATIVE_GENERATION":
+            posts = await store.list_posts(limit=1)
+            if not posts:
+                raise ValueError(
+                    "There is no post yet. Ask AMY to write a post first, then "
+                    "create an image for it."
+                )
+            return {"post_id": posts[-1]["id"]}
+        if intent == "COMPETITOR_RESEARCH":
+            profile = await store.get_company_profile()
+            competitors = profile.get("competitors") or [
+                f"leading {profile.get('industry') or 'industry'} companies"
+            ]
+            return {"topic": topic_from_command(command), "competitors": competitors}
+        return {"topic": topic_from_command(command)}
 
-    def _build_plan(
-        self,
-        intent: str,
-    ) -> list[str]:
-
-        plans = {
-            "RESEARCH": [
-                "research",
-            ],
-
-            "COMPETITOR_RESEARCH": [
-                "competitor",
-            ],
-
-            "KEYWORD_RESEARCH": [
-                "keyword",
-            ],
-
-            "CONTENT_GENERATION": [
-                "content",
-            ],
-
-            "CREATIVE_GENERATION": [
-                "creative",
-            ],
-
-            "LINKEDIN_PUBLISH": [
-                "linkedin",
-            ],
-
-            "LINKEDIN_SCHEDULE": [],
-        }
-
-        return plans.get(
-            intent,
-            [],
-        )
-
-    async def _run_agent(
-        self,
-        *,
-        task_id: str,
-        agent_name: str,
-        command: str,
-        task_manager: TaskManager,
-        input_data: dict[str, Any],
-    ) -> dict[str, Any]:
-
-        agent = (
-            self.agent_manager.create_agent(
-                agent_name
-            )
-        )
-
-        self.agent_manager.register_active(
-            task_id,
-            agent,
-        )
-
-        await manager.broadcast(
-            {
-                "type": "agent.started",
-                "task_id": task_id,
-                "agent": agent_name,
-            }
-        )
-
-        await manager.broadcast(
+    async def _run_agent(self, *, task_id: str, agent_name: str, input_data: dict[str, Any]):
+        agent = self.agent_manager.create_agent(agent_name)
+        self.agent_manager.register_active(task_id, agent)
+        await events.publish({"type": "agent.started", "task_id": task_id, "agent": agent_name})
+        await events.publish(
             {
                 "type": "agent.progress",
                 "task_id": task_id,
                 "agent": agent_name,
                 "progress": 15,
-                "message": (
-                    f"{agent.display_name} "
-                    "started working."
-                ),
+                "message": f"{agent.display_name} started working.",
             }
         )
-
         try:
-
-            result = await agent.run(
-                task_id=task_id,
-                input_data=input_data,
-            )
-
-            await manager.broadcast(
+            result = await agent.run(task_id=task_id, input_data=input_data)
+            await events.publish(
                 {
                     "type": "agent.progress",
                     "task_id": task_id,
                     "agent": agent_name,
                     "progress": 90,
-                    "message": (
-                        f"{agent.display_name} "
-                        "completed processing."
-                    ),
+                    "message": f"{agent.display_name} completed processing.",
                 }
             )
-
-            await manager.broadcast(
-                {
-                    "type": "agent.completed",
-                    "task_id": task_id,
-                    "agent": agent_name,
-                    "progress": 100,
-                }
+            await events.publish(
+                {"type": "agent.completed", "task_id": task_id, "agent": agent_name, "progress": 100}
             )
-
             return result
-
         finally:
+            await self.agent_manager.remove_active(task_id)
 
-            await self.agent_manager.remove_active(
-                task_id
+    async def execute(self, task_id: str) -> None:
+        store = get_store()
+        task = await store.get_task(task_id)
+        if task is None or task.get("status") not in ACTIVE_STATUSES:
+            return  # cancelled before it started, or unknown
+
+        command = task.get("command", "")
+        intent = task.get("task_type") or self.router.classify(command)
+        plan = [task["agent"]] if task.get("agent") else PLANS.get(intent, [])
+
+        if intent in UNSUPPORTED_MESSAGES and not task.get("agent"):
+            await store.update_task(
+                task_id, status="FAILED", progress=100, error=UNSUPPORTED_MESSAGES[intent]
             )
-
-    async def execute(
-        self,
-        task_id: str,
-        command: str,
-        task_manager: TaskManager,
-    ) -> None:
-
-        intent = self.router.classify(
-            command
-        )
-
-        # ---------------------------------------------
-        # LinkedIn Schedule
-        # ---------------------------------------------
-
-        if intent == "LINKEDIN_SCHEDULE":
-
-            # Previously this raised before the task was updated, which
-            # left the task stuck in CREATED. Fail it explicitly instead.
-            task_manager.update_task(
-                task_id,
-                status="FAILED",
-                progress=100,
-                error=(
-                    "Scheduling by natural-language command is not "
-                    "available yet. Use the calendar "
-                    "(POST /api/v1/calendar/schedule)."
-                ),
-            )
-
-            await manager.broadcast(
+            await events.publish(
                 {
                     "type": "task.failed",
                     "task_id": task_id,
                     "intent": intent,
+                    "error": UNSUPPORTED_MESSAGES[intent],
                 }
             )
-
             return
 
-        plan = self._build_plan(
-            intent
-        )
-
         if not plan:
-
-            task_manager.update_task(
+            await store.update_task(
                 task_id,
                 status="COMPLETED",
                 progress=100,
                 result={
                     "intent": intent,
                     "message": (
-                        "AMY understood the command, "
-                        "but the requested capability "
-                        "is not implemented yet."
+                        "AMY understood the command, but this capability is not "
+                        "available yet. Try research, competitors, keywords, a "
+                        "LinkedIn post or an image."
                     ),
                 },
             )
-
-            await manager.broadcast(
-                {
-                    "type": "task.completed",
-                    "task_id": task_id,
-                    "intent": intent,
-                }
-            )
-
+            await events.publish({"type": "task.completed", "task_id": task_id, "intent": intent})
             return
 
-        task_manager.update_task(
-            task_id,
-            status="RUNNING",
-            progress=5,
-        )
+        if await store.update_task_if(task_id, ACTIVE_STATUSES, status="RUNNING", progress=5) is None:
+            return
+        await events.publish({"type": "task.started", "task_id": task_id, "intent": intent})
 
-        await manager.broadcast(
-            {
-                "type": "task.started",
-                "task_id": task_id,
-                "intent": intent,
-            }
-        )
-
-        final_results: dict[
-            str,
-            Any,
-        ] = {}
-
+        results: dict[str, Any] = {}
         try:
-
-            for index, agent_name in enumerate(
-                plan
-            ):
-
-                progress = min(
-                    90,
-                    10 + index * 25,
+            for index, agent_name in enumerate(plan):
+                await store.update_task_if(
+                    task_id, {"RUNNING"}, progress=min(90, 10 + index * 25)
+                )
+                input_data = await self._input_for(intent, command, task)
+                results[agent_name] = await self._run_agent(
+                    task_id=task_id, agent_name=agent_name, input_data=input_data
                 )
 
-                task_manager.update_task(
-                    task_id,
-                    progress=progress,
-                )
-
-                # ---------------------------------------------
-                # Input preparation
-                # ---------------------------------------------
-
-                input_data: dict[
-                    str,
-                    Any,
-                ] = {
-                    "topic": command,
-                }
-
-                if intent == "COMPETITOR_RESEARCH":
-
-                    input_data[
-                        "competitors"
-                    ] = [
-                        "AI automation companies",
-                        "enterprise AI companies",
-                    ]
-
-                # ---------------------------------------------
-                # Creative command
-                # ---------------------------------------------
-
-                if intent == "CREATIVE_GENERATION":
-
-                    from app.repositories.in_memory_store import (
-                        store,
-                    )
-
-                    posts = store.list_posts()
-
-                    if not posts:
-                        raise ValueError(
-                            "There is no post available "
-                            "for image generation."
-                        )
-
-                    input_data = {
-                        "post_id": posts[-1]["id"],
-                    }
-
-                # ---------------------------------------------
-                # Content command
-                # ---------------------------------------------
-
-                if intent == "CONTENT_GENERATION":
-
-                    input_data = {
-                        "topic": command,
-                    }
-
-                # ---------------------------------------------
-                # LinkedIn publishing command
-                # ---------------------------------------------
-
-                if intent == "LINKEDIN_PUBLISH":
-
-                    input_data = {
-                        "topic": command,
-                    }
-
-                result = await self._run_agent(
-                    task_id=task_id,
-                    agent_name=agent_name,
-                    command=command,
-                    task_manager=task_manager,
-                    input_data=input_data,
-                )
-
-                final_results[
-                    agent_name
-                ] = result
-
-            task_manager.update_task(
+            done = await store.update_task_if(
                 task_id,
+                {"RUNNING"},
                 status="COMPLETED",
                 progress=100,
-                result={
-                    "intent": intent,
-                    "agents": final_results,
-                },
+                result={"intent": intent, "agents": results},
             )
-
-            await manager.broadcast(
-                {
-                    "type": "task.completed",
-                    "task_id": task_id,
-                    "progress": 100,
-                    "result": final_results,
-                }
-            )
+            if done is not None:
+                await events.publish(
+                    {"type": "task.completed", "task_id": task_id, "progress": 100, "result": results}
+                )
 
         except asyncio.CancelledError:
-
-            task_manager.update_task(
-                task_id,
-                status="CANCELLED",
-            )
-
-            await manager.broadcast(
-                {
-                    "type": "task.cancelled",
-                    "task_id": task_id,
-                }
-            )
-
+            await store.update_task_if(task_id, ACTIVE_STATUSES, status="CANCELLED")
+            await events.publish({"type": "task.cancelled", "task_id": task_id})
             raise
 
         except Exception as exc:
+            logger.exception("Task %s failed.", task_id)
+            message = _public_error(exc)
+            await store.update_task_if(task_id, ACTIVE_STATUSES, status="FAILED", error=message)
+            await events.publish({"type": "task.failed", "task_id": task_id, "error": message})
 
-            logger.exception(
-                "Task execution failed."
-            )
 
-            task_manager.update_task(
-                task_id,
-                status="FAILED",
-                error=str(exc),
-            )
+def _public_error(exc: Exception) -> str:
+    """Errors shown to users: our own messages, never raw internals."""
 
-            await manager.broadcast(
-                {
-                    "type": "task.failed",
-                    "task_id": task_id,
-                    "error": str(exc),
-                }
-            )
+    from app.core.exceptions import AMYException
 
+    if isinstance(exc, ValueError):
+        return str(exc)
+    if isinstance(exc, AMYException):  # includes vendor-neutral AI errors
+        return exc.message
+    return "The task failed unexpectedly. Please try again."

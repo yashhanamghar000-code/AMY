@@ -39,14 +39,23 @@ Images: `AI_IMAGE_PROVIDER=mock` (SVG) or `openai`.
 
 ```bash
 .venv/bin/python -m pytest -q
-.venv/bin/ruff check app/ai app/core app/repositories app/api/v1/router.py app/main.py tests scripts
+.venv/bin/ruff check app tests scripts seed.py alembic
+# optional: run the suite against PostgreSQL (throw-away database!)
+AMY_TEST_DATABASE_URL=postgresql://user@localhost:5432/amy_test .venv/bin/python -m pytest -q
 ```
 
-## Database (prepared, not used at runtime yet)
+## Database, accounts and workers
 
-`DATABASE_URL=... python seed.py` creates the 24 tables (needs the pgvector
-image) and seeds agents. `scripts/database/reset_database.py` is destructive and
-guarded (`--confirm-destroy-all-data`, refuses stage/prod).
+* Local dev: no setup — SQLite file `storage/amy.db`, tables created on start.
+  Open the app, **sign up** (creates your company workspace) and finish onboarding.
+  `python seed.py` creates a demo login (`demo@amy.local`, dev only).
+* PostgreSQL: set `DATABASE_URL=postgresql://…`, run `alembic upgrade head`
+  (set `DB_AUTO_CREATE=false` in stage/prod).
+* Scalable mode: `QUEUE_BACKEND=redis`, `REDIS_URL=redis://…`, then run the API
+  and one or more workers: `python -m app.worker`.
+* Outside development `SECRET_KEY` (32+ random characters) is required.
+* `scripts/database/reset_database.py` is destructive and guarded
+  (`--confirm-destroy-all-data`, refuses stage/prod).
 
 ## Layout
 

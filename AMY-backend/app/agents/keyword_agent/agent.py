@@ -3,18 +3,19 @@ import time
 from typing import Any
 
 from app.agents.base_agent import BaseAgent
+from app.agents.brand import brand_block, load_profile, render
 from app.agents.keyword_agent.prompts import SYSTEM_PROMPT
 from app.agents.keyword_agent.schemas import (
     Hashtag,
     Keyword,
     KeywordResearchResult,
 )
-from app.core.config import get_settings
 from app.ai.manager import get_ai_manager
+from app.core.config import get_settings
 from app.integrations.search.factory import (
     get_search_provider,
 )
-
+from app.repositories import get_store
 
 logger = logging.getLogger(__name__)
 
@@ -189,89 +190,54 @@ class KeywordAgent(BaseAgent):
 
             settings = get_settings()
 
+            profile = await load_profile()
+            pillars = list(profile.get("content_pillars") or [])
+            own_hashtags = list(profile.get("preferred_hashtags") or [])
+
             if settings.mock_mode:
+
+                primary = [topic] + pillars[:1]
+                secondary = pillars[1:3] or [f"{topic} best practices"]
+                tags = own_hashtags[:3] or [
+                    "#" + "".join(word.capitalize() for word in topic.split()[:3] if word.isalnum())
+                ]
 
                 result = KeywordResearchResult(
                     topic=topic,
                     primary_keywords=[
                         Keyword(
-                            keyword=topic,
+                            keyword=keyword,
                             keyword_type="primary",
-                            relevance_score=1.0,
-                            reason=(
-                                "Direct match to "
-                                "the requested topic."
-                            ),
-                        ),
-                        Keyword(
-                            keyword="AI agents",
-                            keyword_type="primary",
-                            relevance_score=0.95,
-                            reason=(
-                                "Core concept for "
-                                "the topic."
-                            ),
-                        ),
+                            relevance_score=1.0 - index * 0.05,
+                            reason="Direct match to the topic and the company's focus.",
+                        )
+                        for index, keyword in enumerate(primary)
                     ],
                     secondary_keywords=[
                         Keyword(
-                            keyword="business automation",
-                            keyword_type="secondary",
-                            relevance_score=0.9,
-                            reason=(
-                                "Relevant business "
-                                "application."
-                            ),
-                        ),
-                        Keyword(
-                            keyword="enterprise AI",
+                            keyword=keyword,
                             keyword_type="secondary",
                             relevance_score=0.85,
-                            reason=(
-                                "Strong enterprise "
-                                "context."
-                            ),
-                        ),
+                            reason="Related content pillar of the company.",
+                        )
+                        for keyword in secondary
                     ],
                     long_tail_keywords=[
                         Keyword(
-                            keyword=(
-                                "AI agents for business "
-                                "automation"
-                            ),
+                            keyword=f"how to get started with {topic}",
                             keyword_type="long_tail",
-                            relevance_score=0.9,
-                            reason=(
-                                "Specific business "
-                                "search intent."
-                            ),
+                            relevance_score=0.8,
+                            reason="Specific, practical search intent.",
                         ),
                     ],
                     hashtags=[
                         Hashtag(
-                            hashtag="#AIAgents",
-                            relevance_score=0.95,
-                            reason=(
-                                "Directly relevant "
-                                "to the topic."
-                            ),
-                        ),
-                        Hashtag(
-                            hashtag="#AI",
+                            hashtag=tag if tag.startswith("#") else f"#{tag}",
                             relevance_score=0.9,
-                            reason=(
-                                "Broad industry "
-                                "relevance."
-                            ),
-                        ),
-                        Hashtag(
-                            hashtag="#Automation",
-                            relevance_score=0.9,
-                            reason=(
-                                "Relevant to "
-                                "business automation."
-                            ),
-                        ),
+                            reason="Relevant to the topic and the brand.",
+                        )
+                        for tag in tags
+                        if tag.strip("#")
                     ],
                 )
 
@@ -284,13 +250,15 @@ Research useful keywords and hashtags for:
 
 {topic}
 
+{brand_block(profile)}
+
 Additional research material:
 
 {search_context}
 """
 
                 response = await ai.generate_json(
-                    instructions=SYSTEM_PROMPT,
+                    instructions=render(SYSTEM_PROMPT, profile),
                     input_text=prompt,
                     schema_name="keyword_research_result",
                     schema=KEYWORD_SCHEMA,
@@ -305,6 +273,15 @@ Additional research material:
 
             duration_ms = int(
                 (time.perf_counter() - start) * 1000
+            )
+
+            await get_store().add_keyword(
+                {
+                    "task_id": task_id,
+                    "topic": topic,
+                    "result": result.model_dump(),
+                    "duration_ms": duration_ms,
+                }
             )
 
             self.status = "COMPLETED"

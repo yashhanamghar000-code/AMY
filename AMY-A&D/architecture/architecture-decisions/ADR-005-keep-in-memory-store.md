@@ -1,6 +1,6 @@
 # ADR-005 — Keep the in-memory store behind a repository seam
 
-**Status:** Accepted (2026-12-09)
+**Status:** Superseded by [ADR-008](ADR-008-multi-tenant-workspaces.md) (2026-12-10)
 
 ## Context
 All runtime data lives in `InMemoryStore`. The SQLAlchemy layer was broken.

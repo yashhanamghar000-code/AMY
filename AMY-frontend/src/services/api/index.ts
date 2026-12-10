@@ -1,5 +1,10 @@
-export { apiRequest, CLIENT_HEADER } from "./client";
+export { apiRequest, CLIENT_HEADER, WORKSPACE_HEADER, setApiWorkspace, onUnauthorized } from "./client";
 export { ApiError } from "./errors";
 export * as amyApi from "./amy";
 export * as tasksApi from "./tasks";
 export * as healthApi from "./health";
+export * as authApi from "./auth";
+export * as workspacesApi from "./workspaces";
+export * as contentApi from "./content";
+export * as linkedinApi from "./linkedin";
+export * as billingApi from "./billing";

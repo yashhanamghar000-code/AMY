@@ -13,6 +13,20 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
+  worker:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+  redis:
+    restart: always
   frontend:
     build: !reset null
     restart: always

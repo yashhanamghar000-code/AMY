@@ -4,7 +4,6 @@ import { AgentSidebar } from "./components/AgentSidebar";
 import { AgentWorld } from "./components/AgentWorld";
 import { BottomBar } from "./components/BottomBar";
 import { ChatPanel } from "./components/ChatPanel";
-import { TopBar } from "./components/TopBar";
 
 /**
  * AMY command center: send commands (typed or voice), see which agent
@@ -15,8 +14,6 @@ export function CommandCenterPage() {
 
   return (
     <>
-      <TopBar />
-
       <section className="workspace">
         <AgentSidebar />
 

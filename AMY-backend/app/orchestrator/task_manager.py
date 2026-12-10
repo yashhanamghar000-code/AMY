@@ -1,9 +1,10 @@
-import asyncio
+"""Task lifecycle for the current workspace (create, start, cancel)."""
+
 from typing import Any
 
-from app.repositories.in_memory_store import store
+from app import events, jobs
+from app.repositories import get_store
 from app.tasks.task_states import TaskStatus
-
 
 TERMINAL_STATUSES = {
     TaskStatus.COMPLETED.value,
@@ -11,82 +12,66 @@ TERMINAL_STATUSES = {
     TaskStatus.CANCELLED.value,
 }
 
-# Background asyncio jobs by task id (shared by every TaskManager
-# instance, like the store itself).
-_RUNNING_JOBS: dict[str, asyncio.Task] = {}
+ACTIVE_STATUSES = {"CREATED", "QUEUED", "RUNNING"}
 
 
 class TaskManager:
-
-    def register_job(
-        self,
-        task_id: str,
-        job: asyncio.Task,
-    ) -> None:
-
-        _RUNNING_JOBS[task_id] = job
-
-        job.add_done_callback(
-            lambda _job: _RUNNING_JOBS.pop(
-                task_id,
-                None,
-            )
-        )
-
-    def create_task(
+    async def create_task(
         self,
         command: str,
         task_type: str = "GENERAL",
         priority: str = "normal",
+        **extra: Any,
     ) -> dict[str, Any]:
+        from app.core.tenancy import current_user_id
 
-        return store.create_task(
+        store = get_store()
+        task = await store.create_task(
             command=command,
             task_type=task_type,
             priority=priority,
+            created_by=current_user_id(),
         )
+        if extra:
+            task = await store.update_task(task["id"], **extra) or task
+        return task
 
-    def get_task(
-        self,
-        task_id: str,
-    ) -> dict[str, Any] | None:
+    async def start(self, task: dict[str, Any]) -> None:
+        """Queue the task for background execution."""
 
-        return store.get_task(task_id)
-
-    def list_tasks(self) -> list[dict[str, Any]]:
-        return store.list_tasks()
-
-    def update_task(
-        self,
-        task_id: str,
-        **updates: Any,
-    ) -> dict[str, Any] | None:
-
-        return store.update_task(
-            task_id,
-            **updates,
+        await get_store().update_task_if(task["id"], {"CREATED"}, status="QUEUED")
+        await events.publish(
+            {
+                "type": "task.created",
+                "task_id": task["id"],
+                "intent": task.get("task_type"),
+                "command": task.get("command"),
+            }
         )
+        await jobs.enqueue("execute_task", {"task_id": task["id"]})
 
-    def cancel_task(
-        self,
-        task_id: str,
-    ) -> dict[str, Any] | None:
+    async def get_task(self, task_id: str) -> dict[str, Any] | None:
+        return await get_store().get_task(task_id)
 
-        task = store.get_task(task_id)
+    async def list_tasks(self, limit: int = 100) -> list[dict[str, Any]]:
+        return await get_store().list_tasks(limit=limit)
 
+    async def update_task(self, task_id: str, **updates: Any) -> dict[str, Any] | None:
+        return await get_store().update_task(task_id, **updates)
+
+    async def cancel_task(self, task_id: str) -> dict[str, Any] | None:
+        store = get_store()
+        task = await store.get_task(task_id)
         if task is None:
             return None
-
         # Never overwrite the outcome of a finished task.
         if task.get("status") in TERMINAL_STATUSES:
             return task
-
-        job = _RUNNING_JOBS.get(task_id)
-
-        if job is not None and not job.done():
-            job.cancel()
-
-        return store.update_task(
-            task_id,
-            status=TaskStatus.CANCELLED.value,
+        updated = await store.update_task_if(
+            task_id, ACTIVE_STATUSES, status=TaskStatus.CANCELLED.value
         )
+        await jobs.cancel(task_id)
+        if updated is not None:
+            await events.publish({"type": "task.cancelled", "task_id": task_id})
+            return updated
+        return await store.get_task(task_id)

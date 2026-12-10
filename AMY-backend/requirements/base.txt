@@ -5,6 +5,8 @@ sqlalchemy>=2.0,<3
 # async SQLAlchemy needs greenlet (not always pulled in automatically)
 greenlet>=3,<4
 psycopg[binary]>=3.2,<4
+# SQLite driver for local development and tests
+aiosqlite>=0.20,<1
 alembic>=1.15,<2
 pgvector>=0.3,<1
 
@@ -18,5 +20,15 @@ anthropic>=2.18,<3
 openai>=1.0,<3
 
 python-dotenv>=1.0,<2
+
+# Accounts, sessions, secret encryption
+PyJWT>=2.9,<3
+cryptography>=43
+
+# Job queue, event fan-out and rate limits across instances
+redis>=5.2,<7
+
+# Metrics (/metrics)
+prometheus-client>=0.21,<1
 
 python-multipart>=0.0.20,<1

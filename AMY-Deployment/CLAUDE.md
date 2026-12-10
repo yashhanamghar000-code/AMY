@@ -9,7 +9,8 @@ deploy scripts. Architecture: `../AMY-A&D/deployment/DEPLOYMENT_ARCHITECTURE.md`
 |---|---|
 | `docker/backend/Dockerfile` | multi-stage Python 3.12 image, user uid 10001, healthcheck `/api/v1/health` |
 | `docker/frontend/Dockerfile` | Node 22 build → `nginx-unprivileged` (uid 101, :8080), healthcheck `/healthz` |
-| `docker/docker-compose.yml` | postgres (pgvector) + backend + frontend; only :8080 published |
+| `docker/docker-compose.yml` | postgres + redis + backend (migrations on start) + worker + frontend; only :8080 published |
+| `docker/backend/entrypoint.sh` | `RUN_MIGRATIONS=true` → `alembic upgrade head`, then the command |
 | `nginx/default.conf` | SPA + reverse proxy `/api/` and `/ws` to `backend:8000`, security headers |
 | `environments/<dev|stage|prod>/` | `.env.example` templates + compose overrides |
 | `jenkins/Jenkinsfile` | multibranch pipeline; `jenkins/scripts/*.sh` stage scripts |

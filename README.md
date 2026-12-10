@@ -1,13 +1,26 @@
-# AMY — CTons AI LinkedIn Manager
+# AMY — AI LinkedIn marketing team for every company
 
-AMY is an AI marketing operator for CTons Solutions. You type (or say) what you
-want ("Research AI agent trends", "Write a LinkedIn post about automation");
+AMY helps any company run its LinkedIn marketing with AI agents. A company signs
+up, describes itself once, invites its team and connects its own LinkedIn
+account. Then you type (or say) what you want ("Research AI agent trends", "Write a LinkedIn post about automation");
 AMY routes it to specialist agents (research, competitor, keyword, content,
 creative, LinkedIn), keeps a human approval step, and publishes or schedules
 on LinkedIn.
 
-> Status: working prototype. Mock mode (default) runs fully offline. Real AI
-> (Claude by default) and LinkedIn need keys. Data is kept in memory for now.
+> Status: v0.3.0, multi-company. Each company is a separate **workspace**
+> (posts, brand profile, LinkedIn, team, usage). Data is stored in a database
+> (SQLite locally, PostgreSQL in Docker/stage/prod). Mock mode (default) runs
+> fully offline; real AI (Claude by default) and LinkedIn need keys.
+
+## Features
+
+* Accounts (e-mail/password, optional Google), company workspaces, roles
+  (owner, admin, editor, viewer), team invitations, audit log.
+* Onboarding wizard: company, audience, brand voice, content pillars.
+* Command center with six agents; Posts (edit, review, approve, image, publish,
+  schedule); Calendar; Settings (profile, LinkedIn, team, plan & usage).
+* Plans with usage limits; Stripe subscriptions (optional).
+* Scales out: stateless API + Redis queue + worker processes.
 
 ## Repository layout
 
@@ -30,7 +43,7 @@ Each folder has its own `README.md` and `CLAUDE.md`.
 docker compose -f AMY-Deployment/docker/docker-compose.yml up --build
 ```
 
-Open http://localhost:8080.
+Open http://localhost:8080 and create an account.
 
 ### Option B — local dev (Windows PowerShell)
 
@@ -49,7 +62,8 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 (API docs: http://127.0.0.1:8000/docs).
+Open http://127.0.0.1:5173, click **Create an account**, and finish the
+onboarding (API docs: http://127.0.0.1:8000/docs).
 Shortcut: `AMY-Deployment\scripts\windows\setup.bat`, then `start_amy.bat`.
 
 ### Option B — local dev (macOS/Linux)
@@ -66,7 +80,9 @@ cd AMY-frontend && npm ci && npm run dev
 ## Configuration
 
 Copy `AMY-backend/.env.example` to `AMY-backend/.env`. Keep `MOCK_MODE=true`
-to run without keys. For real AI set `MOCK_MODE=false`, `AI_PROVIDER=claude`
+to run without keys (LinkedIn then uses a demo connection and nothing is
+really posted). Outside development set `SECRET_KEY`. Each company connects
+LinkedIn through the app (needs `LINKEDIN_CLIENT_ID/SECRET` for your LinkedIn app). For real AI set `MOCK_MODE=false`, `AI_PROVIDER=claude`
 and `ANTHROPIC_API_KEY`. `AI_PROVIDER` can also be `openai` or `gemini`;
 AWS Bedrock is planned. Keys stay on the server, and users never see which
 provider is used. Never commit `.env`.

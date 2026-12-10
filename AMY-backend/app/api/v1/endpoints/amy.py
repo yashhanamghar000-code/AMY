@@ -1,91 +1,44 @@
-import asyncio
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
-from fastapi import APIRouter
-
-from app.api.websocket import manager
-from app.orchestrator.executor import TaskExecutor
+from app.api.dependencies import WorkspaceContext, limit_commands, require
+from app.core.exceptions import bad_request
+from app.orchestrator.executor import intent_uses_ai
 from app.orchestrator.router import CommandRouter
 from app.orchestrator.task_manager import TaskManager
+from app.services import usage_service
 
-
-router = APIRouter(
-    prefix="/amy",
-    tags=["AMY"],
-)
-
+router = APIRouter(prefix="/amy", tags=["AMY"])
 
 command_router = CommandRouter()
 task_manager = TaskManager()
-executor = TaskExecutor()
+
+MAX_COMMAND_LENGTH = 2000
 
 
-@router.post("/command")
-async def command(
-    payload: dict,
-):
+class CommandRequest(BaseModel):
+    message: str = Field(default="", max_length=MAX_COMMAND_LENGTH)
 
-    message = str(
-        payload.get(
-            "message",
-            "",
-        )
-    ).strip()
 
+@router.post("/command", dependencies=[Depends(limit_commands)])
+async def command(payload: CommandRequest, ctx: WorkspaceContext = Depends(require("run_agents"))):
+    message = payload.message.strip()
     if not message:
+        raise bad_request("Command cannot be empty.", "EMPTY_COMMAND")
 
-        return {
-            "success": False,
-            "error": {
-                "code": "EMPTY_COMMAND",
-                "message": (
-                    "Command cannot be empty."
-                ),
-                "details": {},
-            },
-        }
+    intent = command_router.classify(message)
+    if intent_uses_ai(intent):
+        await usage_service.consume(ctx.workspace_id, usage_service.AI_RUNS)
 
-    intent = command_router.classify(
-        message
-    )
-
-    task = task_manager.create_task(
-        command=message,
-        task_type=intent,
-    )
-
-    task_id = task["id"]
-
-    await manager.broadcast(
-        {
-            "type": "task.created",
-            "task_id": task_id,
-            "intent": intent,
-            "command": message,
-        }
-    )
-
-    job = asyncio.create_task(
-        executor.execute(
-            task_id=task_id,
-            command=message,
-            task_manager=task_manager,
-        )
-    )
-
-    task_manager.register_job(
-        task_id,
-        job,
-    )
+    task = await task_manager.create_task(command=message, task_type=intent)
+    await task_manager.start(task)
 
     return {
         "success": True,
         "data": {
-            "task_id": task_id,
+            "task_id": task["id"],
             "intent": intent,
             "status": "QUEUED",
-            "message": (
-                "AMY received your command "
-                "and started the task."
-            ),
+            "message": "AMY received your command and started the task.",
         },
     }

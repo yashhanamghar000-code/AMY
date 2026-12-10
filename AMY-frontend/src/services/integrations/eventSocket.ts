@@ -13,6 +13,14 @@ export interface EventSocketOptions {
   maxDelayMs?: number;
 }
 
+/** The /ws URL for one workspace (the session cookie authenticates it). */
+export function workspaceSocketUrl(workspaceId: string | null, base: string = env.wsUrl): string {
+  if (!workspaceId) {
+    return base;
+  }
+  return `${base}${base.includes("?") ? "&" : "?"}workspace=${encodeURIComponent(workspaceId)}`;
+}
+
 export function connectEventSocket(options: EventSocketOptions): () => void {
   const { url = env.wsUrl, onEvent, onStatusChange, maxDelayMs = 30000 } = options;
 

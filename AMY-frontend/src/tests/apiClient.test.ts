@@ -62,3 +62,22 @@ describe("apiRequest", () => {
     expect(error.code).toBe("NETWORK_ERROR");
   });
 });
+
+describe("workspace and session handling", () => {
+  it("sends the selected workspace and reports expired sessions", async () => {
+    const { setApiWorkspace, onUnauthorized, WORKSPACE_HEADER } = await import("../services/api/client");
+    const expired = vi.fn();
+    setApiWorkspace("ws-9");
+    onUnauthorized(expired);
+
+    const fetchMock = mockFetch(401, { success: false, error: { code: "UNAUTHENTICATED", message: "Sign in" } });
+    await expect(apiRequest("/content")).rejects.toMatchObject({ status: 401 });
+
+    expect(fetchMock.mock.calls[0][1].headers[WORKSPACE_HEADER]).toBe("ws-9");
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("same-origin");
+    expect(expired).toHaveBeenCalledOnce();
+
+    setApiWorkspace(null);
+    onUnauthorized(null);
+  });
+});

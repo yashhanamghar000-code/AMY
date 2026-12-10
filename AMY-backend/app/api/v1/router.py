@@ -6,11 +6,15 @@ from app.api.v1.endpoints import (
     agents,
     amy,
     analytics,
+    assets,
+    auth,
+    billing,
     calendar,
     competitors,
     content,
     creative,
     health,
+    invitations,
     keywords,
     linkedin,
     memory,
@@ -18,12 +22,17 @@ from app.api.v1.endpoints import (
     settings,
     tasks,
     voice,
+    workspaces,
 )
 
 api_router = APIRouter()
 
 for module in (
     health,
+    auth,
+    workspaces,
+    invitations,
+    billing,
     agents,
     tasks,
     amy,
@@ -32,6 +41,7 @@ for module in (
     keywords,
     content,
     creative,
+    assets,
     linkedin,
     calendar,
     analytics,

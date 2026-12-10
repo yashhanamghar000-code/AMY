@@ -1,46 +1,20 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends
 
-from app.repositories.in_memory_store import store
+from app.api.dependencies import WorkspaceContext, require
+from app.core.exceptions import not_found
+from app.repositories import get_store
 
-
-router = APIRouter(
-    prefix="/research",
-    tags=["Research"],
-)
+router = APIRouter(prefix="/research", tags=["Research"])
 
 
 @router.get("")
-async def list_research():
-    """
-    Return all research reports stored during
-    the current application session.
-    """
-
-    return {
-        "success": True,
-        "data": store.list_research(),
-    }
+async def list_research(ctx: WorkspaceContext = Depends(require("read"))):
+    return {"success": True, "data": await get_store().list_research()}
 
 
 @router.get("/{research_id}")
-async def get_research(
-    research_id: str,
-):
-    """
-    Return one research report by ID.
-    """
-
-    research = store.get_research(
-        research_id
-    )
-
+async def get_research(research_id: str, ctx: WorkspaceContext = Depends(require("read"))):
+    research = await get_store().get_research(research_id)
     if research is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Research report not found.",
-        )
-
-    return {
-        "success": True,
-        "data": research,
-    }
+        raise not_found("Research report")
+    return {"success": True, "data": research}

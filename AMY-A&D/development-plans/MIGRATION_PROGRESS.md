@@ -1,6 +1,6 @@
 # Migration Progress
 
-Branch: `dev` (local; created from `main` @ `f44565d`). Legend: ✅ done & verified ·
+Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified ·
 🟡 done, not verified · ⏳ planned · ⛔ blocked
 
 ## Stages
@@ -22,9 +22,21 @@ Branch: `dev` (local; created from `main` @ `f44565d`). Legend: ✅ done & verif
 | 12 | GitHub Actions | 🟡 | YAML valid; runs once pushed |
 | 13 | HLD / LLD / ADRs / per-folder CLAUDE.md + README | ✅ | this folder |
 | 14 | Local commit on `dev` | ✅ | single commit on top of `f44565d`; original commit untouched |
-| 15 | Push `dev`, create `stage` and `prod` | ⛔ | GitHub not linked to this session (push refused) |
-| 16 | Set `prod` as default branch | ⛔ | needs push + admin rights on the repository |
+| 15 | Push `dev`, create `stage` and `prod` | ✅ | pushed by the owner from their PC |
+| 16 | Set `prod` as default branch | ⏳ | owner action in GitHub settings |
 | 17 | Delete `main` | ⏳ needs explicit owner approval | only after 15–16 are verified |
+
+## v0.3.0 — multi-company release
+
+| # | Phase | Status | Evidence |
+|---|---|---|---|
+| 18 | Real storage: PostgreSQL/SQLite, `workspace_id` on all data, Alembic `0001` | ✅ | tests on SQLite + PostgreSQL 16; `alembic check` clean |
+| 19 | Redis job queue + worker + persistent scheduler (atomic claim) | ✅ | fakeredis test; e2e with real Redis + separate worker |
+| 20 | Accounts: sign-up/login, sessions, roles, invitations; Google sign-in | ✅ · 🟡 Google | tests; Google not verified (no client id) |
+| 21 | CTons removed; onboarding; per-workspace LinkedIn (OAuth, encrypted tokens) | ✅ · 🟡 real OAuth | grep clean outside legacy docs; demo connection verified |
+| 22 | Frontend: login, sign-up, invite, onboarding, posts, calendar, settings, workspace switcher | ✅ | typecheck, 19 tests, build, Playwright walkthrough |
+| 23 | Plans, usage limits, Stripe, audit log, rate limits, S3 option, metrics | ✅ · 🟡 Stripe live, S3, SMTP | tests (webhook signature, 402, audit); live services not verified |
+| 24 | Docker/compose: postgres, redis, backend (migrations), worker, frontend | ✅ config · 🟡 build | `docker compose config` ×3; no Docker daemon to build |
 
 ## Remaining legacy items (intentionally not changed)
 * Backend placeholder modules (`app/tools/*`, `app/security/*`, `app/voice/*`,
@@ -33,6 +45,7 @@ Branch: `dev` (local; created from `main` @ `f44565d`). Legend: ✅ done & verif
   because the original author planned them.
 * Unused frontend dependencies (`axios`, `framer-motion`, `lucide-react`) — kept pending owner decision.
 * Legacy `/api` alias — remove after clients move to `/api/v1`.
+* `AMY-A&D/legacy/pgvector-schema/` — old single-company schema, archived.
 * Pre-existing ruff/mypy findings in untouched modules.
 
 ## Log
@@ -41,3 +54,6 @@ Branch: `dev` (local; created from `main` @ `f44565d`). Legend: ✅ done & verif
 * 2026-12-09 — Final checks before the commit: backend 37 tests + ruff OK; frontend
   typecheck, 11 tests and build OK; compose config OK for dev/stage/prod; 16 Mermaid
   diagrams render; shell scripts pass `bash -n`; staged-diff secret scan clean.
+* 2026-12-10 — v0.3.0 multi-company release: database + workspaces, auth and
+  roles, Redis worker, onboarding, new UI pages, plans/billing, docs (ADR-008…011).
+  Backend 72 tests (SQLite + PostgreSQL), frontend 19 tests + build, Playwright walkthrough pass.

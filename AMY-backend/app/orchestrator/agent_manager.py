@@ -3,8 +3,8 @@ from app.agents.competitor_agent import CompetitorAgent
 from app.agents.content_agent import ContentAgent
 from app.agents.creative_agent import CreativeAgent
 from app.agents.keyword_agent import KeywordAgent
-from app.agents.research_agent import ResearchAgent
 from app.agents.linkedin_agent import LinkedInAgent
+from app.agents.research_agent import ResearchAgent
 
 AGENT_CLASSES: dict[
     str,

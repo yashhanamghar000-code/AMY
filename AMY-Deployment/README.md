@@ -15,8 +15,13 @@ Then open http://localhost:8080. Services:
 | Service | Image | Exposed | Health |
 |---|---|---|---|
 | frontend | nginx-unprivileged + SPA | `:8080` (`AMY_HTTP_PORT`) | `/healthz` |
-| backend | python 3.12 slim | internal :8000 | `/api/v1/health` |
-| postgres | pgvector/pgvector:pg17 | internal | `pg_isready` |
+| backend | python 3.12 slim (API, runs `alembic upgrade head` on start) | internal :8000 | `/api/v1/health` |
+| worker | same image, `python -m app.worker` (agents + scheduler) | — | — |
+| postgres | postgres:17 | internal | `pg_isready` |
+| redis | redis:7-alpine | internal | `redis-cli ping` |
+
+Scale workers: `docker compose -f AMY-Deployment/docker/docker-compose.yml up -d --scale worker=3`.
+Stage/prod must set `SECRET_KEY` and `POSTGRES_PASSWORD` (see `environments/<env>/.env.example`).
 
 Settings come from your shell or `AMY-Deployment/docker/.env` (gitignored).
 Copy `environments/dev/.env.example` to start. Leave `MOCK_MODE=true` to run

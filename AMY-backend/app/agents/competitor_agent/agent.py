@@ -3,17 +3,18 @@ import time
 from typing import Any
 
 from app.agents.base_agent import BaseAgent
+from app.agents.brand import brand_block, company_name, load_profile, render
 from app.agents.competitor_agent.prompts import SYSTEM_PROMPT
 from app.agents.competitor_agent.schemas import (
-    CompetitorResearchResult,
     CompetitorObservation,
+    CompetitorResearchResult,
 )
-from app.core.config import get_settings
 from app.ai.manager import get_ai_manager
+from app.core.config import get_settings
 from app.integrations.search.factory import (
     get_search_provider,
 )
-
+from app.repositories import get_store
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +63,7 @@ COMPETITOR_SCHEMA = {
                             "type": "string",
                         },
                     },
-                    "opportunities_for_ctons": {
+                    "opportunities": {
                         "type": "array",
                         "items": {
                             "type": "string",
@@ -76,7 +77,7 @@ COMPETITOR_SCHEMA = {
                     "hook_patterns",
                     "cta_patterns",
                     "positioning",
-                    "opportunities_for_ctons",
+                    "opportunities",
                 ],
                 "additionalProperties": False,
             },
@@ -158,6 +159,10 @@ class CompetitorAgent(BaseAgent):
 
             settings = get_settings()
 
+            profile = await load_profile()
+            company = company_name(profile)
+            pillars = profile.get("content_pillars") or [topic]
+
             if settings.mock_mode:
 
                 result = CompetitorResearchResult(
@@ -168,10 +173,7 @@ class CompetitorAgent(BaseAgent):
                     observations=[
                         CompetitorObservation(
                             competitor=competitor,
-                            topics=[
-                                "AI agents",
-                                "automation",
-                            ],
+                            topics=list(pillars[:2]),
                             content_formats=[
                                 "carousel",
                                 "text post",
@@ -185,12 +187,10 @@ class CompetitorAgent(BaseAgent):
                                 "Invite discussion",
                             ],
                             positioning=[
-                                "AI innovation",
-                                "Business automation",
+                                f"{profile.get('industry') or 'Industry'} expertise",
                             ],
-                            opportunities_for_ctons=[
-                                "Create practical "
-                                "implementation content."
+                            opportunities=[
+                                f"Show {company}'s practical, hands-on point of view."
                             ],
                         )
                         for competitor in competitors
@@ -202,13 +202,15 @@ class CompetitorAgent(BaseAgent):
                 ai = get_ai_manager()
 
                 prompt = f"""
-Analyze these competitors:
+Analyze these competitors of {company}:
 
 {competitors}
 
 Topic:
 
 {topic}
+
+{brand_block(profile)}
 
 Public research material:
 
@@ -222,11 +224,11 @@ Identify:
 - CTAs
 - positioning
 - content gaps
-- CTons opportunities
+- opportunities for {company}
 """
 
                 response = await ai.generate_json(
-                    instructions=SYSTEM_PROMPT,
+                    instructions=render(SYSTEM_PROMPT, profile),
                     input_text=prompt,
                     schema_name="competitor_research_result",
                     schema=COMPETITOR_SCHEMA,
@@ -241,6 +243,16 @@ Identify:
 
             duration_ms = int(
                 (time.perf_counter() - start) * 1000
+            )
+
+            await get_store().add_competitor(
+                {
+                    "task_id": task_id,
+                    "topic": topic,
+                    "competitors": list(competitors),
+                    "result": result.model_dump(),
+                    "duration_ms": duration_ms,
+                }
             )
 
             self.status = "COMPLETED"

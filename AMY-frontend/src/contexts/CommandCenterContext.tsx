@@ -13,8 +13,9 @@ import { AGENTS, INTENT_TO_AGENT } from "../constants/agents";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { useTaskTracker } from "../hooks/useTaskTracker";
 import { sendCommand } from "../services/api/amy";
+import { getApiWorkspace } from "../services/api/client";
 import { ApiError } from "../services/api/errors";
-import { connectEventSocket } from "../services/integrations/eventSocket";
+import { connectEventSocket, workspaceSocketUrl } from "../services/integrations/eventSocket";
 import {
   commandCenterReducer,
   createInitialState,
@@ -41,9 +42,12 @@ export function CommandCenterProvider({ children }: { children: ReactNode }) {
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Live events: refresh the tracked task as soon as anything happens.
+  const workspaceId = getApiWorkspace();
+
   useEffect(
     () =>
       connectEventSocket({
+        url: workspaceSocketUrl(workspaceId),
         onEvent: (event) => {
           if (event.task_id) {
             setRefreshKey((key) => key + 1);
@@ -51,7 +55,7 @@ export function CommandCenterProvider({ children }: { children: ReactNode }) {
         },
         onStatusChange: (connected) => dispatch({ type: "live/status", connected }),
       }),
-    []
+    [workspaceId]
   );
 
   const onFinished = useCallback((task: Task) => {

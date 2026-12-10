@@ -3,17 +3,17 @@ import time
 from typing import Any
 
 from app.agents.base_agent import BaseAgent
+from app.agents.brand import brand_block, company_name, load_profile, render
 from app.agents.research_agent.prompts import SYSTEM_PROMPT
 from app.agents.research_agent.schemas import (
     ResearchResult,
 )
-from app.core.config import get_settings
 from app.ai.manager import get_ai_manager
+from app.core.config import get_settings
 from app.integrations.search.factory import (
     get_search_provider,
 )
-from app.repositories.in_memory_store import store
-
+from app.repositories import get_store
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +109,7 @@ RESEARCH_SCHEMA = {
 
 class ResearchAgent(BaseAgent):
     """
-    CTons AMY Research Agent.
+    AMY Research Agent.
 
     Responsibilities:
 
@@ -171,6 +171,9 @@ class ResearchAgent(BaseAgent):
             # Get configured search provider
             # -------------------------------------------------
 
+            profile = await load_profile()
+            company = company_name(profile)
+
             search_provider = get_search_provider()
 
             search_results = await search_provider.search(
@@ -187,10 +190,12 @@ class ResearchAgent(BaseAgent):
             )
 
             research_prompt = f"""
-Research the following topic for CTons Solutions:
+Research the following topic for {company}:
 
 TOPIC:
 {topic}
+
+{brand_block(profile)}
 
 AVAILABLE RESEARCH MATERIAL:
 {source_context}
@@ -204,7 +209,7 @@ Focus on:
 3. Important findings
 4. Business implications
 5. LinkedIn content opportunities
-6. Recommended CTons angles
+6. Recommended angles for {company}
 7. Reliable sources
 
 Clearly distinguish facts from interpretation.
@@ -232,41 +237,19 @@ Do not fabricate:
                     ),
 
                     trends=[
-                        (
-                            "AI agents are becoming an "
-                            "important enterprise topic."
-                        ),
-                        (
-                            "Businesses are exploring "
-                            "automation workflows."
-                        ),
+                        f"Interest in {topic} is growing among {company}'s audience.",
+                        "Buyers increasingly expect practical, proven examples.",
                     ],
 
                     important_findings=[
-                        (
-                            "Organizations are investigating "
-                            "AI-based workflow automation."
-                        ),
-                        (
-                            "AI agents are increasingly "
-                            "being discussed as productivity "
-                            "and automation tools."
-                        ),
+                        "Decision makers want clear business outcomes, not jargon.",
+                        "Educational content earns more trust than promotional posts.",
                     ],
 
                     content_opportunities=[
-                        (
-                            "Explain practical AI-agent "
-                            "use cases for businesses."
-                        ),
-                        (
-                            "Compare traditional automation "
-                            "with AI-agent workflows."
-                        ),
-                        (
-                            "Explain how businesses can "
-                            "start adopting AI agents."
-                        ),
+                        f"Explain practical use cases of {topic}.",
+                        "Compare the old way and the new way with a simple example.",
+                        f"Share how {company} helps customers get started.",
                     ],
 
                     recommendations=[
@@ -274,10 +257,7 @@ Do not fabricate:
                             "Use an educational "
                             "thought-leadership approach."
                         ),
-                        (
-                            "Focus on practical business "
-                            "examples instead of generic AI hype."
-                        ),
+                        "Focus on practical examples instead of generic hype.",
                     ],
 
                     sources=[
@@ -316,7 +296,7 @@ Do not fabricate:
                 ai = get_ai_manager()
 
                 response = await ai.generate_json(
-                    instructions=SYSTEM_PROMPT,
+                    instructions=render(SYSTEM_PROMPT, profile),
                     input_text=research_prompt,
                     schema_name="research_result",
                     schema=RESEARCH_SCHEMA,
@@ -356,7 +336,7 @@ Do not fabricate:
                 "duration_ms": duration_ms,
             }
 
-            store.add_research(
+            await get_store().add_research(
                 stored_research
             )
 

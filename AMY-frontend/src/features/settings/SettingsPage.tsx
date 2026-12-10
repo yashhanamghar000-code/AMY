@@ -1,0 +1,51 @@
+import type { ComponentType } from "react";
+
+import { Link } from "../../app/router";
+import { useAuth, type Capability } from "../../contexts/AuthContext";
+import { AccountSettings } from "./AccountSettings";
+import { AuditLogSettings } from "./AuditLogSettings";
+import { BillingSettings } from "./BillingSettings";
+import { CompanySettings } from "./CompanySettings";
+import { LinkedInSettings } from "./LinkedInSettings";
+import { TeamSettings } from "./TeamSettings";
+
+const TABS: { id: string; label: string; capability?: Capability; component: ComponentType }[] = [
+  { id: "company", label: "Company profile", component: CompanySettings },
+  { id: "linkedin", label: "LinkedIn", component: LinkedInSettings },
+  { id: "team", label: "Team", component: TeamSettings },
+  { id: "billing", label: "Plan & usage", component: BillingSettings },
+  { id: "audit", label: "Audit log", capability: "view_audit_log", component: AuditLogSettings },
+  { id: "account", label: "My account", component: AccountSettings },
+];
+
+export function SettingsPage({ tab }: { tab?: string }) {
+  const { can, workspace } = useAuth();
+  const visible = TABS.filter((t) => !t.capability || can(t.capability));
+  const current = visible.find((t) => t.id === tab) ?? visible[0];
+  const Component = current.component;
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <div>
+          <div className="eyebrow">SETTINGS · {workspace?.name}</div>
+          <h1>{current.label}</h1>
+        </div>
+      </div>
+      <div className="settings-layout">
+        <nav className="settings-nav panel">
+          {visible.map((t) => (
+            <Link key={t.id} to={`/settings/${t.id}`} className={t.id === current.id ? "active" : ""}>
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <section className="settings-body">
+          <Component />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export default SettingsPage;

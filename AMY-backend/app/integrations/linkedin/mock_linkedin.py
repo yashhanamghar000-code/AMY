@@ -1,4 +1,3 @@
-import time
 from uuid import uuid4
 
 from app.integrations.linkedin.client import (
@@ -15,17 +14,17 @@ class MockLinkedInProvider(
     LinkedInProvider
 ):
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        display_name: str = "Demo LinkedIn account",
+        account_id: str = "MOCK_ACCOUNT",
+    ) -> None:
 
         self.connected = True
 
-        self.account_id = (
-            "MOCK_CT0NS_ACCOUNT"
-        )
+        self.account_id = account_id
 
-        self.display_name = (
-            "CTons Solutions"
-        )
+        self.display_name = display_name
 
     async def get_status(
         self,

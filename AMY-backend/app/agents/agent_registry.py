@@ -1,6 +1,5 @@
 from app.tasks.task_states import AgentStatus
 
-
 AGENT_DEFINITIONS = [
 
     {

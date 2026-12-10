@@ -20,6 +20,10 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BASE_DIR.parent
 
 
+# Only ever used in development/test; validate_for_runtime() rejects it
+# everywhere else.
+DEV_SECRET_KEY = "dev-only-insecure-secret-key-change-me-0000"
+
 AIProviderName = Literal[
     "mock",
     "claude",
@@ -39,15 +43,100 @@ class Settings(BaseSettings):
     # Application
     # -----------------------------------------------------------------
 
-    app_name: str = "CTons AMY"
+    app_name: str = "AMY"
+    # development | test | staging | production
     app_env: str = "development"
     debug: bool = False
 
     # When true every agent returns deterministic fake data and no
-    # external AI / search / LinkedIn call is made.
+    # external AI / search / LinkedIn / billing call is made.
     mock_mode: bool = True
 
-    database_url: str = "postgresql+psycopg://amy:amy@localhost:5432/ctons_amy"
+    # Public URL of the web app (used for invite links and OAuth returns).
+    public_app_url: str = "http://127.0.0.1:5173"
+
+    # -----------------------------------------------------------------
+    # Database (SQLite file for local dev; PostgreSQL in Docker/stage/prod)
+    # -----------------------------------------------------------------
+
+    database_url: str = f"sqlite+aiosqlite:///{(BASE_DIR / 'storage' / 'amy.db').as_posix()}"
+    # Create missing tables at start-up (dev/test). Stage/prod run
+    # Alembic migrations instead (see AMY-Deployment/docker/backend).
+    db_auto_create: bool = True
+    db_pool_size: int = 10
+    db_echo: bool = False
+
+    # -----------------------------------------------------------------
+    # Accounts and sessions
+    # -----------------------------------------------------------------
+
+    # Signs session tokens. Required (and must not be the dev default)
+    # outside development/test.
+    secret_key: str | None = None
+    # Fernet key for stored third-party tokens; derived from
+    # SECRET_KEY when not set.
+    encryption_key: str | None = None
+    session_cookie_name: str = "amy_session"
+    session_ttl_hours: int = 72
+    # None = secure cookies everywhere except development/test.
+    cookie_secure: bool | None = None
+    allow_signup: bool = True
+
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    google_redirect_uri: str = "http://127.0.0.1:8000/api/v1/auth/google/callback"
+
+    # -----------------------------------------------------------------
+    # Jobs, events and scheduling
+    # -----------------------------------------------------------------
+
+    # inprocess: jobs run inside the API process (single instance).
+    # redis: jobs go to Redis and run in `python -m app.worker`;
+    #        events fan out to every API instance via Redis pub/sub.
+    queue_backend: Literal["inprocess", "redis"] = "inprocess"
+    redis_url: str | None = None
+    worker_concurrency: int = 4
+    scheduler_poll_seconds: float = 15.0
+
+    # -----------------------------------------------------------------
+    # Abuse protection
+    # -----------------------------------------------------------------
+
+    rate_limit_enabled: bool = True
+    rate_limit_auth_per_minute: int = 10
+    rate_limit_commands_per_minute: int = 30
+
+    # -----------------------------------------------------------------
+    # Billing (Stripe). Disabled unless STRIPE_SECRET_KEY is set.
+    # -----------------------------------------------------------------
+
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None
+    stripe_price_pro: str | None = None
+    stripe_price_agency: str | None = None
+
+    # -----------------------------------------------------------------
+    # File storage for generated images
+    # -----------------------------------------------------------------
+
+    storage_backend: Literal["local", "s3"] = "local"
+    s3_bucket: str | None = None
+    s3_region: str | None = None
+    s3_endpoint_url: str | None = None
+
+    # -----------------------------------------------------------------
+    # E-mail (invitations). Without SMTP the invite link is shown to
+    # the admin who created it.
+    # -----------------------------------------------------------------
+
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+    smtp_starttls: bool = True
+
+    metrics_enabled: bool = True
 
     # -----------------------------------------------------------------
     # AI provider layer (see app/ai/)
@@ -84,15 +173,14 @@ class Settings(BaseSettings):
     bedrock_model_id: str | None = None
 
     # -----------------------------------------------------------------
-    # LinkedIn
+    # LinkedIn app (each workspace connects its own LinkedIn account)
     # -----------------------------------------------------------------
 
     linkedin_client_id: str | None = None
     linkedin_client_secret: str | None = None
-    linkedin_redirect_uri: str = "http://localhost:8000/api/v1/linkedin/oauth/callback"
+    linkedin_redirect_uri: str = "http://127.0.0.1:8000/api/v1/linkedin/oauth/callback"
     linkedin_api_version: str = ""
-    linkedin_access_token: str | None = None
-    linkedin_author_urn: str | None = None
+    linkedin_scopes: str = "openid profile w_member_social"
 
     # -----------------------------------------------------------------
     # Runtime
@@ -100,11 +188,8 @@ class Settings(BaseSettings):
 
     storage_path: Path = BASE_DIR / "storage"
 
-    # JSON file with the brand / company profile used by the content agents.
-    company_profile_path: Path = BASE_DIR / "config" / "company_profile.json"
-
     log_level: str = "INFO"
-    timezone: str = "Asia/Kolkata"
+    timezone: str = "UTC"
 
     wake_word_provider: str = "mock"
     stt_provider: str = "mock"
@@ -113,7 +198,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # Require the X-AMY-Client header on state-changing requests
-    # (simple CSRF defence for the cookie-less local API).
+    # (CSRF defence that complements SameSite session cookies).
     require_client_header: bool = True
 
     task_default_timeout_seconds: int = 120
@@ -154,8 +239,22 @@ class Settings(BaseSettings):
         "bedrock_model_id",
         "linkedin_client_id",
         "linkedin_client_secret",
-        "linkedin_access_token",
-        "linkedin_author_urn",
+        "secret_key",
+        "encryption_key",
+        "google_client_id",
+        "google_client_secret",
+        "redis_url",
+        "stripe_secret_key",
+        "stripe_webhook_secret",
+        "stripe_price_pro",
+        "stripe_price_agency",
+        "s3_bucket",
+        "s3_region",
+        "s3_endpoint_url",
+        "smtp_host",
+        "smtp_username",
+        "smtp_password",
+        "smtp_from",
         mode="before",
     )
     @classmethod
@@ -163,6 +262,60 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _async_driver(cls, value):
+        """Accept plain postgresql:// URLs and use the async psycopg driver."""
+
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                value = "postgresql://" + value[len("postgres://"):]
+            if value.startswith("postgresql://"):
+                value = "postgresql+psycopg://" + value[len("postgresql://"):]
+            if value.startswith("sqlite:///"):
+                value = "sqlite+aiosqlite:///" + value[len("sqlite:///"):]
+        return value
+
+    @property
+    def is_local_env(self) -> bool:
+        return self.app_env.lower() in {"development", "dev", "local", "test"}
+
+    @property
+    def effective_secret_key(self) -> str:
+        if self.secret_key:
+            return self.secret_key
+        if self.is_local_env:
+            return DEV_SECRET_KEY
+        raise RuntimeError(
+            "SECRET_KEY must be set outside development."
+        )
+
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return not self.is_local_env
+
+    @property
+    def billing_enabled(self) -> bool:
+        return bool(self.stripe_secret_key) and not self.mock_mode
+
+    @property
+    def google_login_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    def validate_for_runtime(self) -> None:
+        """Refuse unsafe configuration outside local development."""
+
+        if self.is_local_env:
+            return
+        if not self.secret_key or self.secret_key == DEV_SECRET_KEY:
+            raise RuntimeError("SECRET_KEY must be set to a strong random value.")
+        if len(self.secret_key) < 32:
+            raise RuntimeError("SECRET_KEY must be at least 32 characters.")
+        if self.database_url.startswith("sqlite"):
+            raise RuntimeError("Use PostgreSQL (DATABASE_URL) outside development.")
 
     @property
     def cors_origin_list(self) -> list[str]:

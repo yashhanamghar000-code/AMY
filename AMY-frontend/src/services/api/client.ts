@@ -2,9 +2,12 @@
  * Centralized HTTP client. Every backend call goes through `apiRequest`:
  * - base URL from env (VITE_API_BASE_URL)
  * - JSON encoding / decoding
+ * - session cookie (HttpOnly, sent automatically on same-origin requests)
  * - X-AMY-Client header (required by the backend for writes)
+ * - X-AMY-Workspace header (the company workspace being worked on)
  * - request timeout via AbortController
  * - both backend error shapes normalized into `ApiError`
+ * - 401 responses reported to the auth layer (session expired)
  */
 
 import { env } from "../../config/env";
@@ -12,6 +15,7 @@ import type { ApiEnvelope, FastApiError } from "../../types/api";
 import { ApiError } from "./errors";
 
 export const CLIENT_HEADER = "X-AMY-Client";
+export const WORKSPACE_HEADER = "X-AMY-Workspace";
 const CLIENT_ID = "amy-frontend";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -21,6 +25,25 @@ export interface RequestOptions {
   body?: unknown;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Override the current workspace for this request. */
+  workspaceId?: string | null;
+}
+
+let currentWorkspaceId: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+/** Called by the auth layer whenever the selected workspace changes. */
+export function setApiWorkspace(workspaceId: string | null): void {
+  currentWorkspaceId = workspaceId;
+}
+
+export function getApiWorkspace(): string | null {
+  return currentWorkspaceId;
+}
+
+/** Called once by the auth layer: what to do when the session has expired. */
+export function onUnauthorized(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
 }
 
 function errorFromBody(status: number, body: unknown): ApiError {
@@ -48,6 +71,7 @@ function errorFromBody(status: number, body: unknown): ApiError {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, signal, timeoutMs = env.requestTimeoutMs } = options;
+  const workspaceId = options.workspaceId === undefined ? currentWorkspaceId : options.workspaceId;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -58,6 +82,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     Accept: "application/json",
     [CLIENT_HEADER]: CLIENT_ID,
   };
+  if (workspaceId) {
+    headers[WORKSPACE_HEADER] = workspaceId;
+  }
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -68,6 +95,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`${env.apiBaseUrl}${path}`, {
       method,
       headers,
+      credentials: "same-origin",
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
@@ -97,7 +125,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const envelope = payload as ApiEnvelope<T> | null;
 
   if (!response.ok || !envelope || envelope.success !== true) {
-    throw errorFromBody(response.status, payload);
+    const error = errorFromBody(response.status, payload);
+    if (response.status === 401 && !path.startsWith("/auth/")) {
+      unauthorizedHandler?.();
+    }
+    throw error;
   }
 
   return envelope.data;

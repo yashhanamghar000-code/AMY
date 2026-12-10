@@ -1,3 +1,3 @@
 """
-CTons AMY backend application package.
+AMY backend application package.
 """

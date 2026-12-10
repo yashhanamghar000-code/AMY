@@ -1,9 +1,8 @@
 """
 Request-level security helpers.
 
-AMY is a single-user local tool with no login yet. Until authentication is
-added (see AMY-A&D/security) two cheap defences block the cross-site attacks
-found in the audit:
+Sessions are HttpOnly, SameSite=Lax cookies (see app.auth). Two extra
+defences block cross-site requests:
 
 1. State-changing HTTP requests must carry the ``X-AMY-Client`` header.
    Browsers cannot add custom headers to cross-site form/simple requests
@@ -51,7 +50,8 @@ class ClientHeaderMiddleware(BaseHTTPMiddleware):
 def is_allowed_websocket_origin(websocket: WebSocket) -> bool:
     origin = websocket.headers.get("origin")
 
-    # Non-browser clients (CLI tools, tests) send no Origin header.
+    # Non-browser clients (CLI tools, tests) send no Origin header;
+    # they still need a valid session token.
     if origin is None:
         return True
 

@@ -1,146 +1,148 @@
 # AMY — High-Level Design (HLD)
 
-Status: reflects branch `dev` after the restructuring (2026-12-09).
+Status: reflects branch `dev`, v0.3.0 multi-company release (2026-12-10).
 Companion: [LLD](../LLD/LLD.md) · [ADRs](../architecture-decisions/README.md) · [Deployment](../../deployment/DEPLOYMENT_ARCHITECTURE.md)
 
 ## 1. Purpose and scope
 
-AMY ("CTons AMY") is an AI marketing operator for CTons Solutions. A single
-operator gives natural-language (typed or spoken) commands; AMY routes them to
-specialist agents that research, analyse competitors and keywords, draft
-LinkedIn posts, create visuals, and—after explicit human approval—publish or
-schedule posts on LinkedIn.
+AMY is an AI LinkedIn marketing team for **any company**. A company signs up,
+describes itself once (onboarding), invites its team and connects its own
+LinkedIn account. Team members give natural-language commands; specialist
+agents research, analyse competitors and keywords, draft posts and create
+visuals; after explicit human approval AMY publishes now or at a scheduled time.
 
-Out of scope today: multi-user accounts, analytics ingestion, wake-word/voice
-backend, persistent storage (planned).
+Each company is a **workspace**: its posts, brand profile, LinkedIn account,
+team, usage and audit log are invisible to every other workspace.
+
+Out of scope today: LinkedIn analytics ingestion, wake-word/voice backend,
+Bedrock provider (planned).
 
 ## 2. Users and actors
 
 | Actor | Interaction |
 |---|---|
-| Operator (marketing owner) | Browser UI: commands, follow task progress; API for review/approve/schedule |
-| AI provider (Claude by default; OpenAI, Gemini optional; Bedrock planned) | Server-side text/JSON generation and web search — invisible to the user |
-| Image provider (mock SVG or OpenAI Images) | Server-side visual generation |
-| LinkedIn REST API | Publishing (real mode) |
-| CI/CD (Jenkins, GitHub Actions) | Test, build, deploy |
+| Owner / admin | Sign up, onboarding, team, LinkedIn connection, approve/publish/schedule, plan |
+| Editor | Run agents, write and edit posts, send for review |
+| Viewer | Read only |
+| AI provider (Claude default; OpenAI, Gemini optional) | Server-side generation, invisible to users |
+| LinkedIn API | OAuth per workspace; publishing |
+| Google (optional) | Sign-in |
+| Stripe (optional) | Subscriptions |
+| SMTP (optional) | Invitation e-mails |
 
 ## 3. System context
 
 ```mermaid
 flowchart LR
-  user([Operator]) -->|HTTPS| fe[AMY Frontend<br/>React SPA via nginx]
-  fe -->|/api/v1 REST + /ws| be[AMY Backend<br/>FastAPI]
-  be -->|AI layer| ai[(AI provider<br/>Claude / OpenAI / Gemini<br/>Bedrock planned)]
-  be -->|Images| img[(Image provider)]
-  be -->|REST| li[(LinkedIn API)]
-  be -.->|planned| db[(PostgreSQL + pgvector)]
-  ci[Jenkins / GitHub Actions] -->|build, test, deploy| be
-  ci --> fe
+  user([Company team]) -->|HTTPS| fe[AMY Frontend<br/>React SPA via nginx]
+  fe -->|/api/v1 REST + /ws| api[AMY API<br/>FastAPI, N replicas]
+  api --> db[(PostgreSQL)]
+  api --> rd[(Redis<br/>queue, events, rate limits)]
+  wk[AMY Worker<br/>agents + scheduler, N replicas] --> rd
+  wk --> db
+  wk -->|AI layer| ai[(AI provider)]
+  wk -->|REST| li[(LinkedIn API)]
+  api -->|OAuth| li
+  api -.->|optional| st[(Stripe)]
+  api -.->|optional| sm[(SMTP)]
+  wk -.->|optional| s3[(S3 storage)]
 ```
 
-## 4. Containers / major components
+## 4. Containers
 
 ```mermaid
 flowchart TB
-  subgraph Browser
-    UI[Command Center UI]
-  end
-  subgraph FE["frontend container: nginx-unprivileged :8080"]
-    SPA[Static SPA]
+  subgraph FE["frontend: nginx-unprivileged :8080"]
+    SPA[SPA: login, onboarding, command center, posts, calendar, settings]
     RP[Reverse proxy /api, /ws]
   end
-  subgraph BE["backend container: uvicorn :8000, uid 10001"]
-    API[API layer /api/v1]
-    SEC[Security: client header, WS origin]
-    ORCH[Orchestrator: router, executor, task manager]
-    AG[Agents]
-    SVC[Services: approval, memory, scheduler]
-    AIL[AI layer: manager, factory, providers]
-    INT[Integrations: LinkedIn, search]
-    REPO[Repositories: in-memory store, company profile]
+  subgraph API["backend: uvicorn :8000"]
+    AUTH[Auth: sessions, roles, invitations]
+    EP[Endpoints /api/v1]
+    WS[WebSocket per workspace]
+    BILL[Plans, usage, Stripe webhook]
   end
-  PG[(postgres: pgvector, not yet used at runtime)]
-  UI --> SPA
-  UI --> RP --> SEC --> API
-  API --> ORCH --> AG
-  API --> SVC
-  AG --> AIL
-  AG --> INT
-  AG --> REPO
-  SVC --> REPO
-  INT --> AIL
-  REPO -.-> PG
+  subgraph WK["worker: python -m app.worker"]
+    Q[Job consumer]
+    EX[Executor + agents]
+    SCH[Scheduler: atomic claim of due posts]
+  end
+  PG[(postgres)]
+  RD[(redis)]
+  SPA --> RP --> EP
+  EP --> AUTH
+  EP -->|enqueue| RD
+  RD -->|jobs| Q --> EX
+  EX -->|events| RD -->|relay| WS
+  EP --> PG
+  EX --> PG
+  SCH --> PG
 ```
+
+Local development can run everything in one process (`QUEUE_BACKEND=inprocess`,
+SQLite) with no extra services.
 
 ## 5. Key flows
 
-### 5.1 Command → result
+### 5.1 New company
+
+Sign up (creates user + workspace + owner membership) → onboarding wizard
+(company, audience & voice, content) → connect LinkedIn (OAuth; demo
+connection in mock mode) → invite team (link or e-mail).
+
+### 5.2 Command → post → publish
 
 ```mermaid
 sequenceDiagram
-  participant U as Operator (UI)
-  participant API as /api/v1/amy/command
-  participant R as CommandRouter
-  participant X as TaskExecutor
-  participant A as Agent
-  participant AI as AIManager
-  participant S as Store
-  participant WS as /ws
-  U->>API: POST {message} + X-AMY-Client
-  API->>R: classify(message) → intent
-  API->>S: create task
-  API-->>U: {task_id, intent}
-  API->>X: background job (registered for cancel)
-  X->>A: run(task_id, input)
-  A->>AI: generate_json(schema) (real mode)
-  AI-->>A: normalized AIResponse
-  A->>S: save research/post/asset
-  X->>WS: task.started / task.completed
-  WS-->>U: event → UI re-checks task
-  U->>API: GET /tasks/{id} (poll fallback) → COMPLETED
+  participant U as Editor (UI)
+  participant API as API
+  participant R as Redis
+  participant W as Worker
+  participant DB as PostgreSQL
+  U->>API: POST /amy/command (cookie, X-AMY-Workspace)
+  API->>API: auth + role + usage limit
+  API->>DB: task (workspace_id)
+  API->>R: enqueue job
+  API-->>U: task_id
+  R->>W: job
+  W->>DB: run agent with the workspace's profile, store post DRAFT
+  W->>R: event task.completed
+  R-->>API: relay
+  API-->>U: WebSocket event (only this workspace)
+  U->>API: approve (admin) → publish now / schedule
+  W->>DB: scheduler claims due post once → publish to the workspace's LinkedIn
 ```
 
-### 5.2 Content lifecycle
+### 5.3 Content lifecycle
 
-`DRAFT → REVIEW → APPROVED → (SCHEDULED →) PUBLISHED`, with `FAILED` on
-publish errors. Publishing requires `APPROVED` and no existing LinkedIn id.
-The scheduler restores `APPROVED` right before publishing and when a schedule
-is cancelled.
+`DRAFT → REVIEW → APPROVED → (SCHEDULED →) PUBLISHING → PUBLISHED`.
+"Request changes" sends a post back to `DRAFT` with a note. Editing an approved
+post returns it to `DRAFT` (re-approval needed).
 
-## 6. AI provider independence
+## 6. Multi-tenancy, security, AI independence
 
-* Business code calls only `app.ai.manager.AIManager`
-  (`generate_text`, `generate_json`, `generate_image`).
-* Provider chosen by configuration: `AI_PROVIDER=claude|openai|gemini|mock`
-  (`bedrock` reserved; raises "not available yet"), `AI_IMAGE_PROVIDER=mock|openai`.
-* Responses are normalized (`AIResponse`); errors are provider-neutral
-  (`AI_TIMEOUT`, `AI_RATE_LIMITED`, `AI_NOT_CONFIGURED`, …) and never name the vendor.
-* Keys live only in backend env; the frontend and API responses never reveal
-  which provider is active (health reports `ai: mock|configured|not_configured`).
-
-See [ADR-002](../architecture-decisions/ADR-002-provider-independent-ai-layer.md).
+* Tenancy: every row has `workspace_id`; data access goes through
+  `WorkspaceStore` bound to the request's workspace ([ADR-008](../architecture-decisions/ADR-008-multi-tenant-workspaces.md)).
+* Access: HttpOnly session cookie, roles and capabilities, invitations, audit
+  log, rate limits; CSRF header + WS origin check kept ([ADR-009](../architecture-decisions/ADR-009-accounts-sessions-roles.md)).
+* AI: business code calls only `AIManager`; the vendor is configuration and
+  never shown to users ([ADR-002](../architecture-decisions/ADR-002-provider-independent-ai-layer.md)).
+* Plans and usage limits protect AI spend ([ADR-011](../architecture-decisions/ADR-011-plans-usage-billing.md)).
 
 ## 7. Quality attributes
 
-| Attribute | Approach | Current level |
+| Attribute | Approach | Level |
 |---|---|---|
-| Security | WS origin allow-list, `X-AMY-Client` CSRF header, non-root containers, secrets only in env/Jenkins credentials | No user auth yet (planned) |
-| Reliability | AI timeouts + retries; task cancel; scheduler fixes; health checks | In-memory state lost on restart |
-| Maintainability | Layered backend, feature-based frontend, typed API client, ADRs | Some legacy placeholders remain |
-| Portability | Docker images + compose; env-driven config | Verified locally |
-| Testability | Mock mode, mock AI provider, 37 backend + 11 frontend tests | Real providers untested without keys |
-| Observability | Structured logs (no prompts/secrets), health endpoints | No metrics stack yet |
+| Scalability | Stateless API + workers, Redis queue/events, shared PostgreSQL, S3 option | Verified locally with API + separate worker |
+| Security | Sessions, roles, tenant isolation, encrypted LinkedIn tokens, audit log, rate limits, non-root containers | Covered by tests |
+| Reliability | Persistent DB, atomic schedule claim, guarded status transitions | Verified (tests + e2e) |
+| Observability | Structured logs, `/metrics` (Prometheus), health checks DB/Redis | Metrics stack not deployed |
+| Testability | Mock mode; 72 backend tests (SQLite and PostgreSQL), 19 frontend tests, Playwright walkthrough | — |
 
-## 8. Environments and branches
+## 8. Known limitations / next steps
 
-`feature/* → dev → stage → prod`. Jenkins deploys `dev` and `stage`
-automatically and `prod` only after manual approval. See
-[deployment architecture](../../deployment/DEPLOYMENT_ARCHITECTURE.md).
-
-## 9. Known limitations / next steps
-
-1. Persistence: implement PostgreSQL repositories behind the store interface.
-2. Authentication (S-2) before any shared deployment.
+1. Live verification with real keys: Claude, LinkedIn OAuth, Google sign-in, Stripe, SMTP, S3.
+2. LinkedIn analytics ingestion and a real analytics dashboard.
 3. Bedrock provider (planned; not implemented).
-4. UI for review/approve/schedule (API exists).
-5. Real-provider verification with keys (Claude/OpenAI/Gemini).
+4. Database row-level security as defence in depth.
+5. Remove the hidden legacy `/api` alias.

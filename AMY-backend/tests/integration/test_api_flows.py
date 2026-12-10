@@ -1,67 +1,60 @@
 """
 End-to-end API flows in mock mode (no network, no keys).
 
-Covers: command -> agent -> stored post -> review -> approve -> schedule
--> publish, plus the security guards and the legacy /api alias.
+command -> agent -> stored post -> edit -> approve -> schedule / publish,
+plus the security guards and the legacy /api alias.
 """
 
-import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
-from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.main import app
-
-HEADERS = {"X-AMY-Client": "tests"}
-
-
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(app) as test_client:
-        yield test_client
+from tests.conftest import onboard
+from tests.helpers import run_command, wait_for_task
 
 
-def wait_for_task(client, task_id, timeout=10.0):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        task = client.get(f"/api/v1/tasks/{task_id}").json()["data"]
-        if task["status"] in {"COMPLETED", "FAILED", "CANCELLED"}:
-            return task
-        time.sleep(0.05)
-    raise AssertionError(f"task {task_id} did not finish: {task}")
-
-
-def test_health_hides_ai_vendor(client):
-    data = client.get("/api/v1/health").json()["data"]
-
-    assert data["services"]["ai"] == "mock"
-    body = str(data).lower()
-    for vendor in ("openai", "claude", "anthropic", "gemini"):
-        assert vendor not in body
-
-
-def test_post_without_client_header_is_rejected(client):
-    response = client.post("/api/v1/amy/command", json={"message": "research AI"})
-
+def test_write_without_client_header_is_rejected(client, account):
+    response = client.post(
+        "/api/v1/amy/command",
+        json={"message": "research AI"},
+        headers={"Authorization": f"Bearer {account.token}"},
+    )
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "CLIENT_HEADER_REQUIRED"
 
 
-def test_websocket_rejects_foreign_origin(client):
+def test_api_requires_sign_in(client):
+    response = client.get("/api/v1/tasks")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+def test_websocket_rejects_foreign_origin(client, account):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect(
-            "/ws", headers={"origin": "https://evil.example"}
+            f"/ws?workspace={account.workspace_id}&token={account.token}",
+            headers={"origin": "https://evil.example"},
         ) as ws:
             ws.receive_json()
 
 
-def test_websocket_accepts_allowed_origin(client):
+def test_websocket_rejects_anonymous(client, account):
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"/ws?workspace={account.workspace_id}") as ws:
+            ws.receive_json()
+
+
+def test_websocket_accepts_member_and_streams_events(client, account):
+    onboard(account)
     with client.websocket_connect(
-        "/ws", headers={"origin": "http://localhost:5173"}
+        f"/ws?workspace={account.workspace_id}&token={account.token}",
+        headers={"origin": "http://localhost:5173"},
     ) as ws:
         assert ws.receive_json()["type"] == "connection.ready"
+        run_command(account, "Research AI agent trends")
+        types = {ws.receive_json()["type"] for _ in range(4)}
+        assert "task.created" in types
 
 
 def test_legacy_alias_still_served(client):
@@ -69,80 +62,133 @@ def test_legacy_alias_still_served(client):
     assert "/api/health" not in client.get("/openapi.json").json()["paths"]
 
 
-def test_command_to_published_post_flow(client):
-    # 1. natural-language command creates a post through the content agent
-    response = client.post(
-        "/api/v1/amy/command",
-        json={"message": "Write a LinkedIn post about AI agents"},
-        headers=HEADERS,
-    )
-    assert response.status_code == 200
-    data = response.json()["data"]
-    assert data["intent"] == "CONTENT_GENERATION"
+def test_every_agent_runs(account):
+    onboard(account)
+    for message in (
+        "Research AI agent trends",
+        "Analyze our competitors",
+        "Suggest keywords and hashtags for demand forecasting",
+        "Write a LinkedIn post about demand forecasting",
+        "Create an image for the post",
+    ):
+        _, task = run_command(account, message)
+        assert task["status"] == "COMPLETED", (message, task)
 
-    task = wait_for_task(client, data["task_id"])
-    assert task["status"] == "COMPLETED", task
+    assert len(account.get("/api/v1/research").json()["data"]) == 1
+    assert len(account.get("/api/v1/competitors").json()["data"]) == 1
+    assert len(account.get("/api/v1/keywords").json()["data"]) == 1
 
-    posts = client.get("/api/v1/content").json()["data"]
-    post_id = posts[-1]["id"]
 
-    # 2. review + approve
-    reviewed = client.post(f"/api/v1/content/{post_id}/review", headers=HEADERS)
-    assert reviewed.status_code == 200
-    approved = client.post(f"/api/v1/content/{post_id}/approve", headers=HEADERS)
-    assert approved.json()["data"]["status"] == "APPROVED"
+def test_post_uses_the_workspace_company(account):
+    onboard(account, company_name="Northwind Bakery", preferred_hashtags=["#Bread"])
+    run_command(account, "Write a LinkedIn post about sourdough")
+    post = account.get("/api/v1/content").json()["data"][-1]
 
-    # 3. schedule for "now" -> the scheduler must publish it (was always FAILED)
-    scheduled = client.post(
+    assert "Northwind Bakery" in post["title"] + post["body"]
+    assert post["hashtags"] == ["#Bread"]
+    text = str(post).lower()
+    assert "ctons" not in text
+
+
+def test_command_to_published_post_flow(account):
+    onboard(account)
+    _, task = run_command(account, "Write a LinkedIn post about inventory planning")
+    post_id = task["result"]["agents"]["content"]["post_id"]
+
+    post = account.get(f"/api/v1/content/{post_id}").json()["data"]
+    assert post["status"] == "DRAFT"
+
+    edited = account.patch(f"/api/v1/content/{post_id}", json={"hook": "A better hook."}).json()["data"]
+    assert edited["hook"] == "A better hook."
+
+    # publishing needs approval first
+    response = account.post(f"/api/v1/linkedin/publish/{post_id}")
+    assert response.status_code == 400
+
+    assert account.post(f"/api/v1/content/{post_id}/approve").json()["data"]["status"] == "APPROVED"
+
+    published = account.post(f"/api/v1/linkedin/publish/{post_id}").json()["data"]
+    assert published["status"] == "PUBLISHED"
+    assert published["linkedin_post_id"].startswith("MOCK_POST_")
+
+    again = account.post(f"/api/v1/linkedin/publish/{post_id}").json()["data"]
+    assert again["status"] == "ALREADY_PUBLISHED"
+
+    final = account.get(f"/api/v1/content/{post_id}").json()["data"]
+    assert final["status"] == "PUBLISHED"
+    # editing a published post is refused
+    assert account.patch(f"/api/v1/content/{post_id}", json={"hook": "x"}).status_code == 400
+
+
+def test_schedule_and_cancel(account):
+    onboard(account)
+    _, task = run_command(account, "Write a LinkedIn post about retail")
+    post_id = task["result"]["agents"]["content"]["post_id"]
+    account.post(f"/api/v1/content/{post_id}/approve")
+
+    when = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    scheduled = account.post(
+        "/api/v1/calendar/schedule", json={"post_id": post_id, "scheduled_at": when}
+    ).json()["data"]
+    assert scheduled["status"] == "SCHEDULED"
+    assert account.get(f"/api/v1/content/{post_id}").json()["data"]["status"] == "SCHEDULED"
+    assert len(account.get("/api/v1/calendar").json()["data"]) == 1
+
+    assert account.post(f"/api/v1/calendar/{scheduled['id']}/cancel").status_code == 200
+    assert account.get(f"/api/v1/content/{post_id}").json()["data"]["status"] == "APPROVED"
+    assert account.post(f"/api/v1/calendar/{scheduled['id']}/cancel").status_code == 404
+
+
+def test_schedule_in_the_past_is_rejected(account):
+    onboard(account)
+    _, task = run_command(account, "Write a LinkedIn post about retail")
+    post_id = task["result"]["agents"]["content"]["post_id"]
+    account.post(f"/api/v1/content/{post_id}/approve")
+    response = account.post(
         "/api/v1/calendar/schedule",
-        json={
-            "post_id": post_id,
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
-        },
-        headers=HEADERS,
-    ).json()["data"]
-
-    deadline = time.time() + 5
-    entry = None
-    while time.time() < deadline:
-        entries = client.get("/api/v1/calendar").json()["data"]
-        entry = next(e for e in entries if e["id"] == scheduled["id"])
-        if entry["status"] != "SCHEDULED":
-            break
-        time.sleep(0.05)
-
-    assert entry["status"] == "PUBLISHED", entry
-    post = client.get(f"/api/v1/content/{post_id}").json()["data"]
-    assert post["status"] == "PUBLISHED"
+        json={"post_id": post_id, "scheduled_at": "2020-01-01T10:00:00+00:00"},
+    )
+    assert response.status_code == 400
 
 
-def test_nl_schedule_command_fails_cleanly(client):
-    data = client.post(
-        "/api/v1/amy/command",
-        json={"message": "schedule the latest post"},
-        headers=HEADERS,
-    ).json()["data"]
-
-    task = wait_for_task(client, data["task_id"])
+def test_natural_language_schedule_fails_with_hint(account):
+    data, task = run_command(account, "schedule this post for Monday 9am")
+    assert data["intent"] == "LINKEDIN_SCHEDULE"
     assert task["status"] == "FAILED"
-    assert "calendar" in task["error"]
+    assert "Schedule" in task["error"]
 
 
-def test_cancel_does_not_overwrite_finished_task(client):
-    data = client.post(
-        "/api/v1/amy/command",
-        json={"message": "research AI trends"},
-        headers=HEADERS,
-    ).json()["data"]
-    finished = wait_for_task(client, data["task_id"])
-
-    cancelled = client.post(
-        f"/api/v1/tasks/{data['task_id']}/cancel", headers=HEADERS
-    ).json()["data"]
-
-    assert cancelled["status"] == finished["status"]
+def test_cancel_finished_task_keeps_result(account):
+    _, task = run_command(account, "Research AI agent trends")
+    cancelled = account.post(f"/api/v1/tasks/{task['id']}/cancel").json()["data"]
+    assert cancelled["status"] == "COMPLETED"
 
 
-def test_company_profile_loaded_from_config(client):
-    profile = client.get("/api/v1/memory/company").json()["data"]
-    assert profile["company_name"]
+def test_empty_command_rejected(account):
+    response = account.post("/api/v1/amy/command", json={"message": "   "})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "EMPTY_COMMAND"
+
+
+def test_creative_image_is_served_only_to_members(account, make_account):
+    onboard(account)
+    run_command(account, "Write a LinkedIn post about forecasting")
+    _, task = run_command(account, "Create an image for the post")
+    asset_id = task["result"]["agents"]["creative"]["result"]["asset_id"]
+
+    response = account.get(f"/api/v1/assets/{asset_id}/file")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert "sandbox" in response.headers["content-security-policy"]
+    assert b"Acme Analytics" in response.content
+
+    stranger = make_account("stranger@other.test", "Other Co")
+    assert stranger.get(f"/api/v1/assets/{asset_id}/file").status_code == 404
+
+
+def test_content_generate_endpoint(account):
+    onboard(account)
+    response = account.post("/api/v1/content/generate", json={"topic": "warehouse robots"})
+    task = wait_for_task(account, response.json()["data"]["task_id"])
+    assert task["status"] == "COMPLETED"
+    assert account.get("/api/v1/content").json()["data"][-1]["topic"] == "warehouse robots"

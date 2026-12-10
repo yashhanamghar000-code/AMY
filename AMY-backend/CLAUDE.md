@@ -8,8 +8,9 @@ FastAPI backend for AMY. Python ≥ 3.12. Design: `../AMY-A&D/architecture/LLD/L
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements/dev.txt
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload   # /docs
 .venv/bin/python -m pytest -q          # all tests (offline, mock mode forced by tests/conftest.py)
-.venv/bin/ruff check app/ai app/core app/repositories app/api/v1/router.py app/main.py tests scripts
-python seed.py                         # needs DATABASE_URL to a pgvector Postgres; creates tables + agents
+.venv/bin/ruff check app tests scripts seed.py alembic
+.venv/bin/alembic upgrade head        # apply migrations (uses DATABASE_URL)
+.venv/bin/python seed.py               # dev only: demo login demo@amy.local
 ```
 
 Never run `scripts/database/reset_database.py` without the owner's explicit
@@ -19,17 +20,29 @@ approval (it drops every table; it also requires `--confirm-destroy-all-data`).
 
 | Package | Rule |
 |---|---|
-| `core/` | config (`Settings`), security (client header, WS origin), exceptions, logging |
-| `api/v1/endpoints/` | thin HTTP handlers; register new routers in `api/v1/router.py` |
-| `api/websocket.py` | `/ws` event bus (`manager.broadcast`) |
-| `orchestrator/` | `CommandRouter` (regex intents), `TaskExecutor`, `TaskManager` (job registry/cancel) |
-| `agents/<name>_agent/` | `agent.py` (mock + real branch), `schemas.py`, `prompts.py` |
+| `core/` | config, tenancy (context vars), security, exceptions, rate limit, redis, metrics |
+| `db/` | SQLAlchemy models + async session; **schema changes need an Alembic revision** |
+| `auth/` | passwords, sessions, roles/capabilities, account/workspace/invitation service |
+| `billing/` | plans + Stripe |
+| `api/dependencies.py` | `current_user`, `require("<capability>")` → `WorkspaceContext` (binds the tenant) |
+| `api/v1/endpoints/` | thin handlers; every tenant endpoint depends on `require(...)` |
+| `api/websocket.py` | `/ws?workspace=`; send events with `app.events.publish(...)` |
+| `jobs/` | `enqueue(name, payload)`; handlers in `jobs/handlers.py`; worker in `jobs/worker.py` |
+| `orchestrator/` | intent router, executor, task lifecycle (`TaskManager.start` enqueues) |
+| `agents/<name>_agent/` | `agent.py` (mock + real), `schemas.py`, `prompts.py`; brand via `agents/brand.py` |
 | `ai/` | **only place for AI vendor code** — see below |
-| `integrations/` | LinkedIn, web search (search goes through `ai`), voice placeholders |
-| `repositories/` | `in_memory_store.store` (all runtime data), `company_profile.py` |
-| `services/` | approval, memory search, (placeholders) |
-| `scheduler/` | timed publishing |
-| `models/`, `database/` | SQLAlchemy schema (not used at runtime yet) |
+| `integrations/` | LinkedIn (per-workspace connection), search, voice placeholders |
+| `repositories/` | `get_store()` → `WorkspaceStore` (the only path to agent data) |
+| `services/` | approval, publishing, usage, audit, e-mail, memory |
+| `scheduler/` | schedule/cancel + `publish_due` (atomic claim) |
+| `storage_backends/` | local / S3 files |
+
+## Multi-tenant rules
+* Never hardcode a company name or profile; use `agents/brand.py` / the workspace profile.
+* Tenant data only through `get_store()` (needs a bound workspace) or queries filtered by `workspace_id`.
+* New endpoint: `ctx: WorkspaceContext = Depends(require("<capability>"))`; record important actions with `audit_service.record(...)`.
+* AI-consuming actions call `usage_service.consume(ws, AI_RUNS)` first.
+* Add a tenant-isolation test for new data.
 
 ## AI layer contract
 
@@ -53,9 +66,9 @@ await ai.generate_image(prompt=..., output_path=path)   # -> ImageResult(file_pa
 
 ## Conventions
 * Response envelope `{"success": true, "data": ...}`; errors via `AMYException` subclasses.
-* Status strings UPPERCASE (`DRAFT`, `COMPLETED`); ids `str(uuid4())`; times `time.time()`.
+* Status strings UPPERCASE (`DRAFT`, `COMPLETED`); ids `str(uuid4())`; record times `time.time()`, DB columns timezone-aware datetimes.
 * Match the existing vertical formatting in touched files; don't mass-reformat untouched modules.
-* Background work: `asyncio.create_task(...)` **and** `task_manager.register_job(task_id, job)`.
+* Background work: `app.jobs.enqueue(...)` (runs in-process or on the Redis worker); never bare `asyncio.create_task` for user work.
 * State-changing endpoints are protected by `ClientHeaderMiddleware` automatically.
 
 ## Adding an agent
@@ -65,6 +78,7 @@ await ai.generate_image(prompt=..., output_path=path)   # -> ImageResult(file_pa
 3. Mock branch with deterministic output; real branch via `get_ai_manager()`.
 
 ## Known gaps
-In-memory persistence; no auth; NL publish needs a post id; competitor/keyword
-results not stored; placeholder modules in `tools/`, `security/`, `voice/`,
+Live services unverified (real AI, LinkedIn OAuth, Google, Stripe, SMTP, S3);
+no automatic retry for jobs lost by a crashed worker; NL schedule/publish
+commands point users to the Posts page; placeholder modules in `tools/`, `security/`, `voice/`,
 `schemas/<domain>.py`, some `services/*`. See `../AMY-A&D/development-plans/MIGRATION_PROGRESS.md`.

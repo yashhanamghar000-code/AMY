@@ -62,11 +62,44 @@ class TaskCancelledError(AMYException):
     pass
 
 
+def not_found(what: str = "Resource") -> AMYException:
+    return AMYException("NOT_FOUND", f"{what} not found.", 404)
+
+
+def conflict(message: str, code: str = "CONFLICT") -> AMYException:
+    return AMYException(code, message, 409)
+
+
+def bad_request(message: str, code: str = "BAD_REQUEST") -> AMYException:
+    return AMYException(code, message, 400)
+
+
+def unauthorized(message: str = "Please sign in.") -> AuthenticationError:
+    return AuthenticationError("UNAUTHENTICATED", message, 401)
+
+
+def forbidden(message: str = "You do not have permission to do this.") -> AuthorizationError:
+    return AuthorizationError("FORBIDDEN", message, 403)
+
+
+class UsageLimitError(AMYException):
+    def __init__(self, metric: str, limit: int, plan: str, message: str | None = None) -> None:
+        super().__init__(
+            "USAGE_LIMIT_REACHED",
+            message
+            or f"Your {plan} plan allows {limit} {metric.replace('_', ' ')} per month. "
+            "Upgrade the plan to continue.",
+            402,
+            {"metric": metric, "limit": limit, "plan": plan},
+        )
+
+
 async def amy_exception_handler(
     request: Request,
     exc: AMYException,
 ):
-    logger.error(
+    logger.log(
+        logging.ERROR if exc.status_code >= 500 else logging.INFO,
         "AMY exception: %s - %s",
         exc.code,
         exc.message,
