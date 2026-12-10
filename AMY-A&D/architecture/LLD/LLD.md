@@ -201,24 +201,40 @@ schema is archived in `AMY-A&D/legacy/pgvector-schema/`.
 
 | Folder | Responsibility |
 |---|---|
-| `app/` | `App.tsx` (auth gating: login → create workspace → onboarding → pages), `router/` (History-API router), `routes/` table, `layouts/AppRail` (left icon navigation, sign out), `layouts/AppHeader` (title or greeting, company switcher, plan, user) |
+| `app/` | `App.tsx` (auth gating: login → create workspace → onboarding → pages), `router/` (History-API router), `routes/` table, `layouts/TopNav` (logo, Playground/Posts/Calendar/Settings, AMY's live status and current task, profile menu with company switcher and sign out). Route `fullScreen` lets the playground fill the window |
 | `contexts/AuthContext.tsx` | Session, workspaces, selected workspace (localStorage), `can(capability)` |
-| `contexts/CommandCenterContext.tsx` | Command flow, per-workspace WebSocket |
+| `contexts/CommandCenterContext.tsx` | Command flow, per-workspace WebSocket, `subscribeEvents(listener)` for raw task events |
 | `features/auth/` | Login, sign-up, accept invitation |
 | `features/onboarding/` | 3-step company profile wizard, create workspace |
-| `features/command-center/` | Home: command bar (⌘K, voice) + bento tiles — draft preview, agents, AI-run usage, conversation, this week |
+| `features/playground/` | Home ("Pixel Playground"): `agentModel.ts` (pure reducer: real events + `GET /tasks` → AMY's mode), `AgentLiveContext`, `engine/` (canvas isometric renderer, sprite, character controller), floating panels (agent, activity, console, inspect) |
 | `features/posts/` | Post list, editor (edit, review, approve, request changes, image, publish, schedule) |
 | `features/calendar/` | Month grid, upcoming and history |
 | `features/settings/` | Company profile, LinkedIn, team, plan & usage, audit log, my account |
 | `services/api/` | `client.ts` + `auth`, `workspaces`, `content`, `linkedin`, `billing`, `amy`, `tasks` |
 
-### 2.2 Visual design ("Studio")
+### 2.2 Visual design ("Pixel Playground")
 
-Light `#eef0f4` background, white rounded tiles (22 px radius), dark icon rail,
-violet accent `#6d4aff`, violet → cyan → lime gradient only for the brand mark and
-meters; Inter (bundled with `@fontsource-variable/inter`). All colours are CSS
-variables at the top of `styles/global.css`. Responsive: 2-column bento under
-1180 px, single column and a bottom tab bar under 720 px.
+The home page is a full-screen isometric pixel-art office drawn on one `<canvas>`
+(no extra rendering library): floating platforms, a workstation, a task board,
+an inbox pad, a publish beacon and a holo display. **Exactly one pixel character
+represents AMY**, the single existing agent. The backend's specialist modules
+(research, competitor, keyword, content, creative, LinkedIn) are shown as AMY's
+current *skill*, never as extra characters.
+
+State flow: WebSocket events (`task.created/started/completed/failed/cancelled`,
+`agent.started/progress/completed`, `post.*`) and `GET /tasks` → `agentModel`
+reducer → `deriveView` gives the mode (idle, thinking, working, completed, error)
+and the activity text → `CharacterController` walks the character between spots
+and plays the pose. The controller only adds a minimum on-screen time per state;
+it never invents a state. Nothing is shown that did not come from the backend:
+the activity feed lists only events received since the page opened; the board
+counts come from real tasks.
+
+Panels are DOM overlays (agent, activity feed, command console, controls,
+inspect panel; a bottom sheet under 640 px). The render loop stops while the
+tab is hidden, honours reduced motion and caps the pixel ratio at 2. Theme:
+dark navy with cyan accents, JetBrains Mono + Inter (bundled fonts); tokens
+are CSS variables at the top of `styles/global.css`.
 
 ### 2.3 API client contract
 

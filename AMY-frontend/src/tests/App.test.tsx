@@ -6,11 +6,17 @@ import { WORKSPACE_HEADER } from "../services/api/client";
 
 class FakeWebSocket {
   static urls: string[] = [];
+  static instances: FakeWebSocket[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((m: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
   constructor(url: string) {
     FakeWebSocket.urls.push(url);
+    FakeWebSocket.instances.push(this);
+  }
+  /** Deliver a server event to the app. */
+  emit(event: Record<string, unknown>) {
+    this.onmessage?.({ data: JSON.stringify(event) });
   }
   close() {}
 }
@@ -48,6 +54,7 @@ function stubFetch(handler: Handler) {
 
 beforeEach(() => {
   FakeWebSocket.urls = [];
+  FakeWebSocket.instances = [];
   vi.stubGlobal("WebSocket", FakeWebSocket);
   window.history.replaceState(null, "", "/");
   window.localStorage.clear();
@@ -148,5 +155,49 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText(/Cannot reach the AMY server/)).toBeTruthy();
+  });
+
+  it("shows exactly one AMY character driven by real task events", async () => {
+    stubFetch((url) => {
+      if (url.endsWith("/tasks")) {
+        return json({ success: true, data: [] });
+      }
+      return undefined;
+    });
+    render(<App />);
+    await screen.findByLabelText("Command");
+    expect(document.querySelectorAll("[data-agent-character]").length).toBe(1);
+    expect(screen.getByText("No activity since this page opened. Give AMY a task below.")).toBeTruthy();
+    expect(screen.getByText(/AMY status: Idle/)).toBeTruthy();
+
+    const socket = FakeWebSocket.instances.at(-1)!;
+    act(() => {
+      socket.onopen?.();
+      socket.emit({ type: "connection.ready", message: "AMY WebSocket connected." });
+      socket.emit({ type: "task.created", task_id: "t1", intent: "CONTENT_GENERATION", command: "Write about rye bread" });
+    });
+    expect(screen.getByText(/AMY status: Thinking — Analyzing instructions/)).toBeTruthy();
+    expect(screen.getAllByText("Task received").length).toBeGreaterThan(0);
+
+    act(() => {
+      socket.emit({ type: "task.started", task_id: "t1", intent: "CONTENT_GENERATION" });
+      socket.emit({ type: "agent.started", task_id: "t1", agent: "content" });
+      socket.emit({ type: "agent.progress", task_id: "t1", agent: "content", progress: 15, message: "Content Agent started working." });
+    });
+    expect(screen.getByText(/AMY status: Working — Writing the post/)).toBeTruthy();
+    expect(screen.getAllByText("Write about rye bread").length).toBeGreaterThan(0);
+
+    act(() => {
+      socket.emit({ type: "agent.completed", task_id: "t1", agent: "content", progress: 100 });
+      socket.emit({ type: "task.completed", task_id: "t1", progress: 100, result: { content: { post_id: "p1" } } });
+    });
+    expect(screen.getByText(/AMY status: Task completed/)).toBeTruthy();
+
+    act(() => {
+      socket.emit({ type: "task.created", task_id: "t2", intent: "RESEARCH", command: "Research trends" });
+      socket.emit({ type: "task.failed", task_id: "t2", error: "The AI service is not configured." });
+    });
+    expect(screen.getByText(/AMY status: Error — The AI service is not configured./)).toBeTruthy();
+    expect(document.querySelectorAll("[data-agent-character]").length).toBe(1);
   });
 });

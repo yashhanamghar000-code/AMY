@@ -60,3 +60,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 * 2026-12-10 — New "Studio" frontend design (chosen from three mockups): icon rail,
   Home bento (draft preview, agents, usage, conversation, week), split-screen sign-in,
   restyled posts/calendar/settings/onboarding. Frontend 23 tests + build, Playwright walkthrough pass.
+* 2026-12-10 — "Pixel Playground" frontend: full-screen isometric canvas world with
+  one pixel character for AMY, driven only by real task events and `GET /tasks`;
+  top nav, floating agent/activity/console/inspect panels, zoom/pan, mobile bottom sheet.
+  Backend unchanged. Frontend typecheck, 20 tests + build, Playwright desktop + mobile pass.

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Icon } from "../../../components/ui/Icon";
 import { QUICK_COMMANDS } from "../../../constants/agents";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useCommandCenter } from "../../../contexts/CommandCenterContext";
 
-/** Spotlight-style command bar: type (or speak) what AMY should do. ⌘K / Ctrl+K focuses it. */
-export function CommandBar() {
-  const { listening, systemState, runCommand, startVoice } = useCommandCenter();
+/** Terminal-style input to give AMY a task (POST /amy/command). */
+export function CommandConsole() {
+  const { messages, listening, runCommand, startVoice } = useCommandCenter();
   const { can } = useAuth();
   const [command, setCommand] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const allowed = can("run_agents");
+  const replies = messages.filter((m) => m.sender === "amy").slice(-2);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -31,16 +31,23 @@ export function CommandBar() {
   };
 
   return (
-    <section className="command">
+    <section className="pg-console" aria-label="Give AMY a task">
+      <div className="console-log" aria-live="polite">
+        {replies.map((m, i) => (
+          <p key={`${i}-${m.text}`}>
+            <span>amy</span> {m.text}
+          </p>
+        ))}
+      </div>
       <form
-        className={`command-bar ${systemState === "WORKING" ? "working" : ""}`}
+        className="console-line"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <span className="command-icon">
-          <Icon name="spark" />
+        <span className="prompt" aria-hidden="true">
+          you ›
         </span>
         <input
           ref={input}
@@ -48,32 +55,26 @@ export function CommandBar() {
           value={command}
           disabled={!allowed}
           onChange={(event) => setCommand(event.target.value)}
-          placeholder={
-            allowed
-              ? "Tell AMY what to do — e.g. Write a post about our new product, with an image"
-              : "Viewers can't run AI tasks"
-          }
+          placeholder={allowed ? "Give AMY a task — e.g. write a post about our new product" : "Viewers can't give tasks"}
         />
-        <kbd>⌘ K</kbd>
         <button
           type="button"
-          className={`icon-button ${listening ? "listening" : ""}`}
+          className={`console-mic ${listening ? "on" : ""}`}
           onClick={startVoice}
-          title="Speak instead of typing"
           aria-label="Speak"
+          title="Speak instead of typing"
           disabled={!allowed}
         >
-          <Icon name="mic" />
+          ◉
         </button>
-        <button type="submit" className="run-button" disabled={!allowed}>
+        <button type="submit" className="px-btn px-btn-primary" disabled={!allowed}>
           Run ↵
         </button>
       </form>
-      <div className="command-hints">
-        <span>Try:</span>
-        {QUICK_COMMANDS.map((quick) => (
-          <button key={quick.label} type="button" disabled={!allowed} onClick={() => void runCommand(quick.command)}>
-            {quick.label}
+      <div className="console-chips">
+        {QUICK_COMMANDS.map((q) => (
+          <button key={q.label} type="button" disabled={!allowed} onClick={() => void runCommand(q.command)}>
+            {q.label}
           </button>
         ))}
       </div>

@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -22,13 +23,17 @@ import {
   type CommandCenterState,
 } from "../store/commandCenterStore";
 import type { AgentView } from "../types/agents";
-import type { Task } from "../types/tasks";
+import type { Task, TaskEvent } from "../types/tasks";
 import { detectAgent } from "../utils/detectAgent";
+
+export type TaskEventListener = (event: TaskEvent) => void;
 
 interface CommandCenterValue extends CommandCenterState {
   activeAgentInfo: AgentView | undefined;
   runCommand: (text: string) => Promise<void>;
   startVoice: () => void;
+  /** Every live event from the workspace socket (one shared connection). */
+  subscribeEvents: (listener: TaskEventListener) => () => void;
 }
 
 const CommandCenterContext = createContext<CommandCenterValue | null>(null);
@@ -40,6 +45,13 @@ function agentName(id: string | null | undefined): string {
 export function CommandCenterProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(commandCenterReducer, undefined, createInitialState);
   const [refreshKey, setRefreshKey] = useState(0);
+  const listeners = useRef(new Set<TaskEventListener>());
+  const subscribeEvents = useCallback((listener: TaskEventListener) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
 
   // Live events: refresh the tracked task as soon as anything happens.
   const workspaceId = getApiWorkspace();
@@ -49,6 +61,7 @@ export function CommandCenterProvider({ children }: { children: ReactNode }) {
       connectEventSocket({
         url: workspaceSocketUrl(workspaceId),
         onEvent: (event) => {
+          listeners.current.forEach((listener) => listener(event));
           if (event.task_id) {
             setRefreshKey((key) => key + 1);
           }
@@ -123,8 +136,9 @@ export function CommandCenterProvider({ children }: { children: ReactNode }) {
       activeAgentInfo: AGENTS.find((agent) => agent.id === state.activeAgent),
       runCommand,
       startVoice,
+      subscribeEvents,
     }),
-    [state, runCommand, startVoice]
+    [state, runCommand, startVoice, subscribeEvents]
   );
 
   return <CommandCenterContext.Provider value={value}>{children}</CommandCenterContext.Provider>;

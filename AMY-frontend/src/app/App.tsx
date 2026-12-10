@@ -3,11 +3,11 @@ import { useEffect } from "react";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { Loading, Notice } from "../components/ui/Form";
 import { CommandCenterProvider } from "../contexts/CommandCenterContext";
+import { AgentLiveProvider } from "../features/playground/AgentLiveContext";
 import { useAuth } from "../contexts/AuthContext";
 import { CreateWorkspacePage } from "../features/onboarding/CreateWorkspacePage";
 import { OnboardingPage } from "../features/onboarding/OnboardingPage";
-import { AppHeader } from "./layouts/AppHeader";
-import { AppRail } from "./layouts/AppRail";
+import { TopNav } from "./layouts/TopNav";
 import { AppShell } from "./layouts/AppShell";
 import { AppProviders } from "./providers/AppProviders";
 import { resolveRoute } from "./routes";
@@ -58,25 +58,25 @@ function Screen() {
   }
 
   let content = route.render(params);
+  let fullScreen = !!route.fullScreen;
   if (!auth.workspace) {
     content = <CreateWorkspacePage />;
+    fullScreen = false;
   } else if (!auth.workspace.onboarding_completed && route.path !== "/workspaces/new") {
     content = <OnboardingPage />;
+    fullScreen = false;
   }
 
   return (
-    <div className="studio">
-      <AppRail />
-      <div className="studio-main">
-        <AppHeader />
-        {/* key: switching company resets every page's state */}
-        <CommandCenterProvider key={auth.workspace?.id ?? "none"}>
-          <ErrorBoundary>
-            <div className="page-scroll">{content}</div>
-          </ErrorBoundary>
-        </CommandCenterProvider>
-      </div>
-    </div>
+    // key: switching company resets every page's state and the live socket
+    <CommandCenterProvider key={auth.workspace?.id ?? "none"}>
+      <AgentLiveProvider enabled={!!auth.workspace?.onboarding_completed}>
+        <div className={`app-frame ${fullScreen ? "full" : ""}`}>
+          <TopNav />
+          <ErrorBoundary>{fullScreen ? content : <div className="page-scroll">{content}</div>}</ErrorBoundary>
+        </div>
+      </AgentLiveProvider>
+    </CommandCenterProvider>
   );
 }
 
