@@ -1,6 +1,8 @@
 # CLAUDE.md — AMY-frontend
 
-React 19 + TypeScript 5.8 + Vite 6 app: auth, onboarding, command center, posts, calendar, settings. Design: `../AMY-A&D/architecture/LLD/LLD.md` §2.
+React 19 + TypeScript 5.8 + Vite 6 app: auth, onboarding, Home (command bar + bento tiles), posts, calendar, settings.
+Design: "Studio" — light surfaces, rounded tiles, left icon rail, violet accent; tokens are CSS variables at the top of `styles/global.css`.
+Architecture: `../AMY-A&D/architecture/LLD/LLD.md` §2.
 
 ## Commands (from `AMY-frontend/`)
 
@@ -16,7 +18,7 @@ npm run build       # typecheck + vite build → dist/
 
 | Folder | Put here |
 |---|---|
-| `app/` | composition root + auth gating (`App.tsx`), `router/` (small History-API router), `routes/` table, `providers/`, `layouts/` |
+| `app/` | composition root + auth gating (`App.tsx`), `router/` (small History-API router), `routes/` table, `providers/`, `layouts/` (`AppRail` left nav, `AppHeader` title + company/plan/user) |
 | `features/<feature>/` | a page + its components (e.g. `command-center/`) |
 | `components/common`, `components/ui` | reusable components with no feature logic |
 | `services/api/` | **all HTTP calls** — via `apiRequest` in `client.ts`; one module per resource |
@@ -37,5 +39,6 @@ npm run build       # typecheck + vite build → dist/
 * `VITE_*` values are public (bundled). **No API keys or secrets in the frontend.**
   The UI must not mention which AI vendor the backend uses.
 * Handle both backend error shapes through `ApiError` (already done by the client).
-* Keep existing CSS class names (`styles/global.css`); the look must not regress.
+* Use the design tokens (`var(--accent)`, `--surface`, `--radius` …) in `styles/global.css`; no new colours inline.
+  Shared classes: `tile`, `panel card`, `btn btn-primary`, `badge-*`, `field`, `notice`. Icons via `components/ui/Icon.tsx`.
 * Add/adjust tests for new services, reducers and flows; run typecheck + tests + build.

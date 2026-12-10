@@ -15,8 +15,6 @@ export interface AppRoute {
   title: string;
   /** Public pages render without a session. */
   public?: boolean;
-  /** Full-height pages manage their own layout (no scrolling page wrapper). */
-  fullHeight?: boolean;
   render: (params: Record<string, string>) => ReactElement;
 }
 
@@ -25,7 +23,7 @@ export const routes: readonly AppRoute[] = [
   { path: "/login", title: "Sign in", public: true, render: () => <LoginPage /> },
   { path: "/signup", title: "Create account", public: true, render: () => <SignupPage /> },
   { path: "/invite/:token", title: "Invitation", public: true, render: (p) => <AcceptInvitePage token={p.token} /> },
-  { path: "/", title: "Command Center", fullHeight: true, render: () => <CommandCenterPage /> },
+  { path: "/", title: "Home", render: () => <CommandCenterPage /> },
   { path: "/posts", title: "Posts", render: () => <PostsPage /> },
   { path: "/calendar", title: "Calendar", render: () => <CalendarPage /> },
   { path: "/settings", title: "Settings", render: () => <SettingsPage /> },

@@ -57,3 +57,6 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 * 2026-12-10 — v0.3.0 multi-company release: database + workspaces, auth and
   roles, Redis worker, onboarding, new UI pages, plans/billing, docs (ADR-008…011).
   Backend 72 tests (SQLite + PostgreSQL), frontend 19 tests + build, Playwright walkthrough pass.
+* 2026-12-10 — New "Studio" frontend design (chosen from three mockups): icon rail,
+  Home bento (draft preview, agents, usage, conversation, week), split-screen sign-in,
+  restyled posts/calendar/settings/onboarding. Frontend 23 tests + build, Playwright walkthrough pass.

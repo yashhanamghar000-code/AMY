@@ -1,43 +1,40 @@
+import { useCallback, useState } from "react";
+
 import { useCommandCenter } from "../../contexts/CommandCenterContext";
-import { ActivityFeed } from "./components/ActivityFeed";
-import { AgentSidebar } from "./components/AgentSidebar";
-import { AgentWorld } from "./components/AgentWorld";
-import { BottomBar } from "./components/BottomBar";
-import { ChatPanel } from "./components/ChatPanel";
+import { AgentsCard } from "./components/AgentsCard";
+import { CommandBar } from "./components/CommandBar";
+import { ConversationCard } from "./components/ConversationCard";
+import { DraftCard } from "./components/DraftCard";
+import { UsageCard } from "./components/UsageCard";
+import { WeekCard } from "./components/WeekCard";
 
 /**
- * AMY command center: send commands (typed or voice), see which agent
- * runs and follow the task until it finishes.
+ * Home: one command bar for AMY, then a bento of what matters now —
+ * the draft to review, the agents, usage, the conversation and this week.
  */
 export function CommandCenterPage() {
-  const { activeAgentInfo } = useCommandCenter();
+  const { messages, systemState } = useCommandCenter();
+  const [inReview, setInReview] = useState(0);
+  const onCount = useCallback((n: number) => setInReview(n), []);
+  // Every answer from AMY (task started, finished, failed) refreshes the tiles.
+  const refreshKey = messages.length + (systemState === "WORKING" ? 0 : 1000);
 
   return (
-    <>
-      <section className="workspace">
-        <AgentSidebar />
-
-        <section className="center-stage">
-          <div className="stage-header">
-            <div>
-              <div className="eyebrow">COMMAND CENTER</div>
-              <h1>Agent Workspace</h1>
-            </div>
-            <div className="stage-status">
-              <span className="pulse-ring" />
-              {activeAgentInfo ? `${activeAgentInfo.name.toUpperCase()} ACTIVE` : "AWAITING COMMAND"}
-            </div>
-          </div>
-
-          <AgentWorld />
-          <ActivityFeed />
-        </section>
-
-        <ChatPanel />
-      </section>
-
-      <BottomBar />
-    </>
+    <div className="page home">
+      <CommandBar />
+      {inReview > 0 && (
+        <p className="home-note">
+          {inReview} {inReview === 1 ? "post needs" : "posts need"} your review
+        </p>
+      )}
+      <div className="bento">
+        <DraftCard refreshKey={refreshKey} onCount={onCount} />
+        <AgentsCard />
+        <UsageCard refreshKey={refreshKey} />
+        <ConversationCard />
+        <WeekCard refreshKey={refreshKey} />
+      </div>
+    </div>
   );
 }
 

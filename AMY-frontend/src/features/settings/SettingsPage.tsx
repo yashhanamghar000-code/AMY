@@ -19,7 +19,7 @@ const TABS: { id: string; label: string; capability?: Capability; component: Com
 ];
 
 export function SettingsPage({ tab }: { tab?: string }) {
-  const { can, workspace } = useAuth();
+  const { can } = useAuth();
   const visible = TABS.filter((t) => !t.capability || can(t.capability));
   const current = visible.find((t) => t.id === tab) ?? visible[0];
   const Component = current.component;
@@ -28,7 +28,6 @@ export function SettingsPage({ tab }: { tab?: string }) {
     <div className="page">
       <div className="page-header">
         <div>
-          <div className="eyebrow">SETTINGS · {workspace?.name}</div>
           <h1>{current.label}</h1>
         </div>
       </div>

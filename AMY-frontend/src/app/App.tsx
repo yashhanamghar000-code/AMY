@@ -7,6 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { CreateWorkspacePage } from "../features/onboarding/CreateWorkspacePage";
 import { OnboardingPage } from "../features/onboarding/OnboardingPage";
 import { AppHeader } from "./layouts/AppHeader";
+import { AppRail } from "./layouts/AppRail";
 import { AppShell } from "./layouts/AppShell";
 import { AppProviders } from "./providers/AppProviders";
 import { resolveRoute } from "./routes";
@@ -57,25 +58,25 @@ function Screen() {
   }
 
   let content = route.render(params);
-  let fullHeight = route.fullHeight;
   if (!auth.workspace) {
     content = <CreateWorkspacePage />;
-    fullHeight = false;
   } else if (!auth.workspace.onboarding_completed && route.path !== "/workspaces/new") {
     content = <OnboardingPage />;
-    fullHeight = false;
   }
 
   return (
-    <>
-      <AppHeader />
-      {/* key: switching company resets every page's state */}
-      <CommandCenterProvider key={auth.workspace?.id ?? "none"}>
-        <ErrorBoundary>
-          {fullHeight ? content : <div className="page-scroll">{content}</div>}
-        </ErrorBoundary>
-      </CommandCenterProvider>
-    </>
+    <div className="studio">
+      <AppRail />
+      <div className="studio-main">
+        <AppHeader />
+        {/* key: switching company resets every page's state */}
+        <CommandCenterProvider key={auth.workspace?.id ?? "none"}>
+          <ErrorBoundary>
+            <div className="page-scroll">{content}</div>
+          </ErrorBoundary>
+        </CommandCenterProvider>
+      </div>
+    </div>
   );
 }
 

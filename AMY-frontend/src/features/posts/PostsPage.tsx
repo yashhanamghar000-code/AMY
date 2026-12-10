@@ -92,8 +92,6 @@ export function PostsPage() {
     <div className="page">
       <div className="page-header">
         <div>
-          <div className="eyebrow">CONTENT</div>
-          <h1>Posts</h1>
           <p className="muted">Review what the agents wrote, edit it, approve it and publish or schedule it.</p>
         </div>
         {can("run_agents") && (

@@ -95,8 +95,6 @@ export function CalendarPage() {
     <div className="page">
       <div className="page-header">
         <div>
-          <div className="eyebrow">PUBLISHING</div>
-          <h1>Calendar</h1>
           <p className="muted">Approved posts you scheduled. AMY publishes them at the chosen time.</p>
         </div>
       </div>

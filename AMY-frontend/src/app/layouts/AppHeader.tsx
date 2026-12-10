@@ -1,21 +1,37 @@
-import { Link, useRouter } from "../router";
 import { useAuth } from "../../contexts/AuthContext";
+import { Link, useRouter } from "../router";
+import { resolveRoute } from "../routes";
 
-const NAV = [
-  { to: "/", label: "Command Center" },
-  { to: "/posts", label: "Posts" },
-  { to: "/calendar", label: "Calendar" },
-  { to: "/settings", label: "Settings" },
-];
-
-function isActive(pathname: string, to: string): boolean {
-  return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+function greeting(date = new Date()): string {
+  const hour = date.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
 }
 
-/** Top bar for signed-in pages: brand, navigation, workspace switcher, user. */
+export function firstName(fullName: string | undefined, email: string | undefined): string {
+  const name = (fullName ?? "").trim().split(/\s+/)[0];
+  return name || (email ?? "").split("@")[0] || "there";
+}
+
+function initials(fullName: string | undefined, email: string | undefined): string {
+  const parts = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length) {
+    return parts
+      .slice(0, 2)
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase();
+  }
+  return (email ?? "?")[0].toUpperCase();
+}
+
+/** Page header: title (a greeting on Home), company switcher, plan and user. */
 export function AppHeader() {
-  const { user, workspace, workspaces, selectWorkspace, logout } = useAuth();
+  const { user, workspace, workspaces, selectWorkspace } = useAuth();
   const { pathname, navigate } = useRouter();
+  const { route } = resolveRoute(pathname);
+  const home = pathname === "/";
 
   const onWorkspace = (value: string) => {
     if (value === "__new__") {
@@ -26,46 +42,51 @@ export function AppHeader() {
   };
 
   return (
-    <header className="topbar app-header">
-      <div className="brand">
-        <div className="brand-mark">A</div>
-        <div>
-          <div className="brand-name">AMY</div>
-          <div className="brand-subtitle">{workspace?.name ?? "AI marketing team"}</div>
-        </div>
+    <header className="studio-header app-header">
+      <div className="studio-title">
+        <h1>
+          {!workspace
+            ? `Welcome, ${firstName(user?.full_name, user?.email)}`
+            : !workspace.onboarding_completed && pathname !== "/workspaces/new"
+              ? "Let's set up your company"
+              : home
+                ? `${greeting()}, ${firstName(user?.full_name, user?.email)}`
+                : route.title}
+        </h1>
+        <small>{workspace ? `${workspace.name} · AI LinkedIn marketing team` : "Set up your company"}</small>
       </div>
 
-      <nav className="topbar-center main-nav" aria-label="Main">
-        {NAV.map((item) => (
-          <Link key={item.to} to={item.to} className={isActive(pathname, item.to) ? "active" : ""}>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-
-      <div className="topbar-right">
+      <div className="studio-actions">
         {workspace && (
-          <select
-            className="workspace-select"
-            aria-label="Company workspace"
-            value={workspace.id}
-            onChange={(event) => onWorkspace(event.target.value)}
-          >
-            {workspaces.map((ws) => (
-              <option key={ws.id} value={ws.id}>
-                {ws.name}
-              </option>
-            ))}
-            <option value="__new__">+ Add company…</option>
-          </select>
+          <label className="pill pill-select">
+            <span className="sr-only">Company workspace</span>
+            <select
+              className="workspace-select"
+              aria-label="Company workspace"
+              value={workspace.id}
+              onChange={(event) => onWorkspace(event.target.value)}
+            >
+              {workspaces.map((ws) => (
+                <option key={ws.id} value={ws.id}>
+                  {ws.name}
+                </option>
+              ))}
+              <option value="__new__">+ Add company…</option>
+            </select>
+          </label>
         )}
-        <div className="metric" title={user?.email}>
-          <span>{workspace?.role?.toUpperCase() ?? ""}</span>
-          <strong>{user?.full_name || user?.email}</strong>
-        </div>
-        <button className="btn btn-small" type="button" onClick={() => void logout()}>
-          Sign out
-        </button>
+        {workspace && (
+          <Link to="/settings/billing" className="pill pill-plan">
+            {workspace.plan}
+          </Link>
+        )}
+        <Link to="/settings/account" className="user-chip" title={user?.email}>
+          <span className="avatar">{initials(user?.full_name, user?.email)}</span>
+          <span className="user-chip-text">
+            <strong>{user?.full_name || user?.email}</strong>
+            <small>{workspace?.role ?? ""}</small>
+          </span>
+        </Link>
       </div>
     </header>
   );

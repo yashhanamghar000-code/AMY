@@ -201,18 +201,26 @@ schema is archived in `AMY-A&D/legacy/pgvector-schema/`.
 
 | Folder | Responsibility |
 |---|---|
-| `app/` | `App.tsx` (auth gating: login → create workspace → onboarding → pages), `router/` (History-API router), `routes/` table, `layouts/AppHeader` (nav, workspace switcher, sign out) |
+| `app/` | `App.tsx` (auth gating: login → create workspace → onboarding → pages), `router/` (History-API router), `routes/` table, `layouts/AppRail` (left icon navigation, sign out), `layouts/AppHeader` (title or greeting, company switcher, plan, user) |
 | `contexts/AuthContext.tsx` | Session, workspaces, selected workspace (localStorage), `can(capability)` |
 | `contexts/CommandCenterContext.tsx` | Command flow, per-workspace WebSocket |
 | `features/auth/` | Login, sign-up, accept invitation |
 | `features/onboarding/` | 3-step company profile wizard, create workspace |
-| `features/command-center/` | Original command center (unchanged look) |
+| `features/command-center/` | Home: command bar (⌘K, voice) + bento tiles — draft preview, agents, AI-run usage, conversation, this week |
 | `features/posts/` | Post list, editor (edit, review, approve, request changes, image, publish, schedule) |
 | `features/calendar/` | Month grid, upcoming and history |
 | `features/settings/` | Company profile, LinkedIn, team, plan & usage, audit log, my account |
 | `services/api/` | `client.ts` + `auth`, `workspaces`, `content`, `linkedin`, `billing`, `amy`, `tasks` |
 
-### 2.2 API client contract
+### 2.2 Visual design ("Studio")
+
+Light `#eef0f4` background, white rounded tiles (22 px radius), dark icon rail,
+violet accent `#6d4aff`, violet → cyan → lime gradient only for the brand mark and
+meters; Inter (bundled with `@fontsource-variable/inter`). All colours are CSS
+variables at the top of `styles/global.css`. Responsive: 2-column bento under
+1180 px, single column and a bottom tab bar under 720 px.
+
+### 2.3 API client contract
 
 `apiRequest<T>(path, {method, body, signal, timeoutMs, workspaceId})`:
 * Sends `X-AMY-Client`, the selected workspace as `X-AMY-Workspace`, and the
@@ -220,7 +228,7 @@ schema is archived in `AMY-A&D/legacy/pgvector-schema/`.
 * A 401 outside `/auth/*` signs the UI out (session expired).
 * Errors are normalized into `ApiError{status,code,message,details}`.
 
-### 2.3 Command flow in the UI
+### 2.4 Command flow in the UI
 
 As before (reducer + `useTaskTracker` polling, refreshed by WebSocket events);
 the socket URL carries `?workspace=` and the provider is re-created when the

@@ -83,7 +83,7 @@ describe("App", () => {
     const input = await screen.findByLabelText("Command");
     fireEvent.change(input, { target: { value: "Research AI trends" } });
     await act(async () => {
-      fireEvent.click(screen.getByText("SEND ↗"));
+      fireEvent.click(screen.getByRole("button", { name: "Run ↵" }));
     });
 
     await screen.findByText(/Research Agent activated/);
