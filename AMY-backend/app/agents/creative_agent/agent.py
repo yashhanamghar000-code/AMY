@@ -203,15 +203,15 @@ def _mock_svg(company: str, title: str) -> str:
     company = html.escape(company[:40])
     lines = [html.escape(title[i : i + 34]) for i in range(0, min(len(title), 102), 34)] or [""]
     text = "".join(
-        f'<text x="512" y="{430 + n * 56}" text-anchor="middle" fill="#ffffff" '
+        f'<text x="512" y="{520 + n * 56}" text-anchor="middle" fill="#ffffff" '
         f'font-family="Arial, sans-serif" font-size="40" font-weight="bold">{line}</text>'
         for n, line in enumerate(lines)
     )
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">'
         '<rect width="1024" height="1024" fill="#0b1020"/>'
-        '<circle cx="512" cy="300" r="120" fill="none" stroke="#5eead4" stroke-width="5"/>'
-        '<circle cx="512" cy="300" r="75" fill="none" stroke="#60a5fa" stroke-width="4"/>'
+        '<circle cx="512" cy="280" r="120" fill="none" stroke="#5eead4" stroke-width="5"/>'
+        '<circle cx="512" cy="280" r="75" fill="none" stroke="#60a5fa" stroke-width="4"/>'
         f"{text}"
         f'<text x="512" y="900" text-anchor="middle" fill="#94a3b8" '
         f'font-family="Arial, sans-serif" font-size="28">{company}</text>'
