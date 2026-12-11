@@ -21,6 +21,17 @@ Contents: [1 Requirements](#1-requirements) · [2 Content model](#2-content-mode
 
 ---
 
+## 0. Windows: one command
+
+With Ollama installed and the ComfyUI portable folder extracted (default
+`Desktop\AMI\ComfyUI_windows_portable`), double-click
+`AMY-Deployment\scripts\windows\setup_local_ai.bat`, or run
+`powershell -ExecutionPolicy Bypass -File AMY-Deployment\scripts\windows\setup_local_ai.ps1 [-ComfyDir <folder>]`.
+It pulls the content model, downloads the checkpoint (resumable), makes
+ComfyUI's PyTorch work with older NVIDIA drivers (CUDA 12.6 build, inside the
+ComfyUI folder only), starts ComfyUI, sets `.env` (backup kept) and runs the real
+inference check. Safe to re-run.
+
 ## 1. Requirements
 
 * NVIDIA GPU with **8 GB VRAM or more** (tested design target: RTX 4060 Laptop, 8 GB)
@@ -180,6 +191,7 @@ jobs or add a queue per GPU.
 |---|---|---|
 | "The content model is not running" | Ollama not started / wrong URL | Start Ollama; check `curl http://127.0.0.1:11434/api/version`; check `OLLAMA_BASE_URL`. |
 | "The content model is not installed" | Model not pulled | `ollama pull qwen3:8b` (or the `OLLAMA_MODEL` you set). |
+| ComfyUI exits with `cudaErrorNotSupported` / `access violation` | NVIDIA driver older than ComfyUI's PyTorch build | Update the driver, or run `setup_local_ai.ps1` (switches ComfyUI to the CUDA 12.6 PyTorch build). |
 | "The image model is not running" | ComfyUI not started / wrong port | Start ComfyUI (`run_nvidia_gpu.bat`); open `http://127.0.0.1:8188`; check `COMFYUI_BASE_URL`. |
 | "checkpoint is not installed" / Models page *Model not installed* | File missing or different name | Put the `.safetensors` in `ComfyUI/models/checkpoints`, restart ComfyUI, match `COMFYUI_CHECKPOINT`. |
 | "The graphics card ran out of memory" | Both models or another app on the GPU | Keep `GPU_SEQUENTIAL_LOADING=true`; *Free GPU memory*; close GPU apps; `IMAGE_RESOLUTION_SCALE=0.75`; `OLLAMA_NUM_CTX=4096`. |
