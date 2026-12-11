@@ -2,12 +2,11 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File AMY-Deployment\scripts\windows\setup_local_ai.ps1
 #
-# What it does (nothing is installed system-wide, no driver update):
+# What it does (nothing is installed system-wide):
 #   1. checks Ollama and pulls the content model if missing
 #   2. downloads the SDXL-Lightning checkpoint into ComfyUI (resumes if interrupted)
-#   3. if ComfyUI's PyTorch cannot use the GPU with the current NVIDIA driver,
-#      swaps it (inside the ComfyUI folder only) for a CUDA 12.6 build that works
-#      with older drivers
+#   3. checks that ComfyUI's PyTorch can use the GPU (else: update the NVIDIA
+#      driver; an older PyTorch build makes current ComfyUI produce noise images)
 #   4. starts ComfyUI in its own window and waits until it answers
 #   5. sets AMY-backend\.env to the local models (backup: .env.before-local-ai)
 #   6. runs the real inference check for both models
@@ -73,14 +72,17 @@ Ok ("{0} ({1:N1} GB)" -f $Checkpoint, ($size / 1GB))
 Step "GPU support inside ComfyUI"
 $cudaOk = (& $python -c "import torch; print(torch.cuda.is_available())" 2>$null | Select-Object -Last 1)
 if ($cudaOk -ne "True") {
-    Write-Host "    ComfyUI's PyTorch cannot use the GPU with this NVIDIA driver."
-    Write-Host "    Switching it to the CUDA 12.6 build (inside the ComfyUI folder only, ~2.5 GB download)..."
-    & $python -m pip install --force-reinstall --no-deps torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
-    if ($LASTEXITCODE -ne 0) { Fail "PyTorch download failed. Run this script again." }
-    $cudaOk = (& $python -c "import torch; print(torch.cuda.is_available())" 2>$null | Select-Object -Last 1)
-    if ($cudaOk -ne "True") {
-        Fail "The GPU is still not usable. Update the NVIDIA driver (nvidia.com/drivers) and run this again."
-    }
+    # Do NOT swap ComfyUI's PyTorch for an older CUDA build: current ComfyUI
+    # then runs without errors but produces pure noise images.
+    Fail ("ComfyUI's PyTorch cannot use the GPU: the NVIDIA driver is too old. " +
+          "Update it (nvidia.com/drivers, then restart Windows) and run this again.")
+}
+$cudaVersion = (& $python -c "import torch; print(torch.version.cuda or '')" 2>$null | Select-Object -Last 1)
+if ($cudaVersion -and [int]($cudaVersion.Split(".")[0]) -lt 13) {
+    Write-Host "    PyTorch uses CUDA $cudaVersion; this ComfyUI needs CUDA 13 (images come out as noise)." -ForegroundColor Yellow
+    Write-Host "    Update the NVIDIA driver, close ComfyUI, then restore the matching PyTorch with:" -ForegroundColor Yellow
+    Write-Host "    `"$python`" -m pip install --force-reinstall --no-deps torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130"
+    Fail "Wrong PyTorch build for this ComfyUI."
 }
 $gpu = (& $python -c "import torch; print(torch.cuda.get_device_name(0))" 2>$null | Select-Object -Last 1)
 Ok "PyTorch sees $gpu"

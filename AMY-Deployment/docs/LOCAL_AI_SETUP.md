@@ -27,10 +27,15 @@ With Ollama installed and the ComfyUI portable folder extracted (default
 `Desktop\AMI\ComfyUI_windows_portable`), double-click
 `AMY-Deployment\scripts\windows\setup_local_ai.bat`, or run
 `powershell -ExecutionPolicy Bypass -File AMY-Deployment\scripts\windows\setup_local_ai.ps1 [-ComfyDir <folder>]`.
-It pulls the content model, downloads the checkpoint (resumable), makes
-ComfyUI's PyTorch work with older NVIDIA drivers (CUDA 12.6 build, inside the
-ComfyUI folder only), starts ComfyUI, sets `.env` (backup kept) and runs the real
-inference check. Safe to re-run.
+It pulls the content model, downloads the checkpoint (resumable), checks that
+ComfyUI's PyTorch can use the GPU, starts ComfyUI, sets `.env` (backup kept) and
+runs the real inference check. Safe to re-run. **Open
+`storage\model-check\background.png` afterwards**: it must be a real picture.
+
+> Current ComfyUI portable builds ship PyTorch for CUDA 13 and need a recent
+> NVIDIA driver (`nvidia-smi` shows CUDA 13.0+). Do not replace their PyTorch
+> with an older CUDA build: ComfyUI then runs without errors but every image
+> is pure coloured noise.
 
 ## 1. Requirements
 
@@ -191,7 +196,8 @@ jobs or add a queue per GPU.
 |---|---|---|
 | "The content model is not running" | Ollama not started / wrong URL | Start Ollama; check `curl http://127.0.0.1:11434/api/version`; check `OLLAMA_BASE_URL`. |
 | "The content model is not installed" | Model not pulled | `ollama pull qwen3:8b` (or the `OLLAMA_MODEL` you set). |
-| ComfyUI exits with `cudaErrorNotSupported` / `access violation` | NVIDIA driver older than ComfyUI's PyTorch build | Update the driver, or run `setup_local_ai.ps1` (switches ComfyUI to the CUDA 12.6 PyTorch build). |
+| ComfyUI exits with `cudaErrorNotSupported` / `access violation` | NVIDIA driver older than ComfyUI's PyTorch build | Update the NVIDIA driver and restart Windows. |
+| Images are pure coloured noise (static) | ComfyUI's PyTorch is an older CUDA build than it expects (warning "PYTORCH CUDA VERSION BELOW 13.0") | Update the driver, then `python_embeded\python.exe -m pip install --force-reinstall --no-deps torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu130`. |
 | "The image model is not running" | ComfyUI not started / wrong port | Start ComfyUI (`run_nvidia_gpu.bat`); open `http://127.0.0.1:8188`; check `COMFYUI_BASE_URL`. |
 | "checkpoint is not installed" / Models page *Model not installed* | File missing or different name | Put the `.safetensors` in `ComfyUI/models/checkpoints`, restart ComfyUI, match `COMFYUI_CHECKPOINT`. |
 | "The graphics card ran out of memory" | Both models or another app on the GPU | Keep `GPU_SEQUENTIAL_LOADING=true`; *Free GPU memory*; close GPU apps; `IMAGE_RESOLUTION_SCALE=0.75`; `OLLAMA_NUM_CTX=4096`. |

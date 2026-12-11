@@ -81,7 +81,7 @@ Command / Create page
 | 5–6 Campaign + API | ✅ | `tests/integration/test_local_ai_flows.py` (campaign, re-render, isolation, model status per role, logo) |
 | 7 Frontend | ✅ | typecheck, 36 Vitest tests, build; Playwright run of Create → poster edit → download in mock mode |
 | 8 Docs | ✅ | `AMY-Deployment/docs/LOCAL_AI_SETUP.md`, ADR-012, HLD/LLD, CLAUDE.md files |
-| Real inference | ✅ owner's GPU | `check_local_ai`: qwen3:8b valid JSON in 13.8 s; SDXL-Lightning 1024² in 22.2 s incl. first load (4 steps ≈ 1.4 s), poster composed. ComfyUI ran with the PyTorch cu126 build (driver 566.07); ComfyUI warns cu126 is slower than cu130 — a driver update would speed it up |
+| Real inference | ✅ owner's GPU | qwen3:8b valid JSON in 13.8 s. Image: first run with a cu126 PyTorch swap (old driver) finished without error but produced pure noise — not a valid result; after the NVIDIA driver update and the original cu130 PyTorch, SDXL-Lightning produced a correct photo (checked visually). Setup script no longer swaps PyTorch |
 
 Backend: 139 tests pass (+2 live tests skipped by default); ruff clean.
 

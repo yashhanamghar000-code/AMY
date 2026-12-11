@@ -85,3 +85,6 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   yet run (no GPU in the build container).
 * 2026-12-11 — Real inference verified on the owner's RTX 4060 Laptop via
   `setup_local_ai.ps1`: content model 13.8 s (valid JSON), image 22.2 s incl. load.
+* 2026-12-11 — Correction: the first image run (PyTorch cu126 swap on the old driver)
+  produced noise; fixed by the NVIDIA driver update + ComfyUI's original cu130 PyTorch.
+  Image output now verified visually. `setup_local_ai.ps1` no longer swaps PyTorch.
