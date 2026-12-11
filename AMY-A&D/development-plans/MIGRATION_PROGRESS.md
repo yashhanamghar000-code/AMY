@@ -42,7 +42,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 
 | # | Phase | Status | Evidence |
 |---|---|---|---|
-| 25 | Ollama text provider, ComfyUI image provider, GPU manager; OpenAI/Gemini removed | ✅ fake servers · ⏳ real GPU run | unit tests; `scripts/check_local_ai.py` for the owner |
+| 25 | Ollama text provider, ComfyUI image provider, GPU manager; OpenAI/Gemini removed | ✅ fake servers · ✅ real run on RTX 4060 | unit tests; `scripts/check_local_ai.py` for the owner |
 | 26 | Research engine (search, page extraction, SSRF guard, only fetched sources cited) | ✅ offline · 🟡 live web | unit tests |
 | 27 | Posters: 4 layouts, 5 LinkedIn ratios, brand colours/logo, PNG/JPG/SVG, re-render | ✅ | unit + integration tests, visual check |
 | 28 | Campaign task, model status API, logo upload; Create page, AI models settings, brand assets UI | ✅ | 139 backend tests, 36 frontend tests, build, Playwright walkthrough (mock) |
@@ -83,3 +83,5 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   model status. Backend 139 tests + ruff, frontend typecheck, 36 tests + build,
   compose config ×3, Playwright walkthrough in mock mode pass. Real inference not
   yet run (no GPU in the build container).
+* 2026-12-11 — Real inference verified on the owner's RTX 4060 Laptop via
+  `setup_local_ai.ps1`: content model 13.8 s (valid JSON), image 22.2 s incl. load.

@@ -1,7 +1,8 @@
 # Local AI migration — audit and implementation plan
 
 Status: phases 1–8 implemented and tested in mock mode / against fake servers
-(2026-12-11). **Pending: one real inference run per model on the owner's GPU.** Owner request: run AMY on two local
+(2026-12-11). **Real inference verified on the owner's RTX 4060 Laptop (8 GB)** —
+see §5. Owner request: run AMY on two local
 models (text + image) with no paid AI API.
 
 ## 1. Audit (baseline before any change)
@@ -80,7 +81,7 @@ Command / Create page
 | 5–6 Campaign + API | ✅ | `tests/integration/test_local_ai_flows.py` (campaign, re-render, isolation, model status per role, logo) |
 | 7 Frontend | ✅ | typecheck, 36 Vitest tests, build; Playwright run of Create → poster edit → download in mock mode |
 | 8 Docs | ✅ | `AMY-Deployment/docs/LOCAL_AI_SETUP.md`, ADR-012, HLD/LLD, CLAUDE.md files |
-| Real inference | ⏳ owner | `python -m scripts.check_local_ai` / `AMY_LIVE_MODELS=1 pytest tests/live` |
+| Real inference | ✅ owner's GPU | `check_local_ai`: qwen3:8b valid JSON in 13.8 s; SDXL-Lightning 1024² in 22.2 s incl. first load (4 steps ≈ 1.4 s), poster composed. ComfyUI ran with the PyTorch cu126 build (driver 566.07); ComfyUI warns cu126 is slower than cu130 — a driver update would speed it up |
 
 Backend: 139 tests pass (+2 live tests skipped by default); ruff clean.
 
