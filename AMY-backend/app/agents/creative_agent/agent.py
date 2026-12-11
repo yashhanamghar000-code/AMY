@@ -1,56 +1,46 @@
-import html
-import logging
-import tempfile
-import time
-from pathlib import Path
-from typing import Any
-from uuid import uuid4
+"""
+Creative agent: turns a post into a finished LinkedIn poster.
 
+Pipeline (``app.services.image_service``):
+copy (content model) -> image prompt -> background (image model, GPU)
+-> poster composition (real fonts, brand colours, logo) -> PNG/JPEG/SVG.
+
+Input: ``post_id`` and optional ``aspect_ratio``, ``layout``, ``style``,
+``headline``, ``subtitle``, ``cta``, ``image_brief``, ``negative_prompt``, ``seed``.
+"""
+
+import logging
+import time
+from typing import Any
+
+from app import events
 from app.agents.base_agent import BaseAgent
-from app.agents.brand import company_name, load_profile, render
-from app.agents.creative_agent.prompts import SYSTEM_PROMPT
+from app.agents.brand import load_profile
 from app.agents.creative_agent.schemas import CreativeResult
-from app.ai.manager import get_ai_manager
-from app.core.config import get_settings
-from app.core.tenancy import current_workspace_id
 from app.repositories import get_store
-from app.storage_backends import get_storage
+from app.services.image_service import PosterOptions, create_poster
 
 logger = logging.getLogger(__name__)
 
 
-CREATIVE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "concept": {
-            "type": "string",
-        },
-        "image_prompt": {
-            "type": "string",
-        },
-        "aspect_ratio": {
-            "type": "string",
-        },
-    },
-    "required": [
-        "concept",
-        "image_prompt",
-        "aspect_ratio",
-    ],
-    "additionalProperties": False,
-}
+def _int_or_none(value: Any) -> int | None:
+    try:
+        return int(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 
 class CreativeAgent(BaseAgent):
 
     name = "creative"
 
-    display_name = "Creative Agent"
+    display_name = "Image Agent"
 
-    version = "3.0.0"
+    version = "4.0.0"
 
     capabilities = [
         "IMAGE_GENERATION",
+        "POSTER_COMPOSITION",
         "ASSET_WRITE",
     ]
 
@@ -70,121 +60,64 @@ class CreativeAgent(BaseAgent):
             self.status = "FAILED"
             raise ValueError("post_id is required.")
 
-        store = get_store()
-
-        post = await store.get_post(post_id)
+        post = await get_store().get_post(post_id)
 
         if post is None:
             self.status = "FAILED"
             raise ValueError("Post not found.")
 
-        try:
-
-            settings = get_settings()
-            profile = await load_profile()
-            style = profile.get("visual_style") or "Modern, professional, clean composition"
-
-            post_text = (
-                f"Title: {post.get('title', '')}\n"
-                f"Hook: {post.get('hook', '')}\n"
-                f"Body: {post.get('body', '')}\n"
-                f"CTA: {post.get('cta', '')}\n"
-            )
-
-            asset_id = str(uuid4())
-            tmp_dir = Path(tempfile.mkdtemp(prefix="amy-img-"))
-
-            if settings.mock_mode:
-
-                concept = post.get("visual_concept") or f"A visual for: {post.get('title', '')}"
-                image_prompt = f"{concept} Style: {style}. No unnecessary text."
-                local_path = tmp_dir / f"{asset_id}.svg"
-                local_path.write_text(
-                    _mock_svg(company_name(profile), post.get("title", "")), encoding="utf-8"
-                )
-                mime_type = "image/svg+xml"
-                provider = "mock"
-
-            else:
-
-                ai = get_ai_manager()
-
-                prompt = f"""
-Create a professional LinkedIn visual concept for {company_name(profile)}.
-
-POST:
-{post_text}
-
-VISUAL STYLE:
-{style}
-
-Do not create a generic stock photo.
-
-Return:
-
-concept
-image_prompt
-aspect_ratio
-"""
-
-                response = await ai.generate_json(
-                    instructions=render(SYSTEM_PROMPT, profile),
-                    input_text=prompt,
-                    schema_name="creative_concept",
-                    schema=CREATIVE_SCHEMA,
-                    use_web_search=False,
-                )
-
-                concept_data = response["data"]
-                concept = concept_data["concept"]
-                image_prompt = concept_data["image_prompt"]
-
-                # Image backend is chosen by AI_IMAGE_PROVIDER.
-                generated = await ai.generate_image(
-                    prompt=image_prompt,
-                    output_path=tmp_dir / f"{asset_id}.png",
-                )
-                local_path = Path(generated.file_path)
-                mime_type = generated.mime_type
-                provider = "ai"
-
-            extension = local_path.suffix or ".png"
-            key = f"workspaces/{current_workspace_id()}/images/{asset_id}{extension}"
-            await get_storage().save(local_path, key, mime_type)
-
-            asset = await store.add_asset(
+        async def progress(message: str, percent: int) -> None:
+            await events.publish(
                 {
-                    "id": asset_id,
-                    "post_id": post_id,
-                    "asset_type": "image",
-                    "storage_key": key,
-                    "mime_type": mime_type,
-                    "provider": provider,
-                    "concept": concept,
-                    "created_at": time.time(),
+                    "type": "agent.progress",
+                    "task_id": task_id,
+                    "agent": self.name,
+                    "progress": percent,
+                    "message": message,
                 }
             )
 
-            await store.update_post(post_id, image_asset_id=asset_id)
+        options = PosterOptions(
+            ratio=str(input_data.get("aspect_ratio") or input_data.get("ratio") or ""),
+            layout=str(input_data.get("layout") or ""),
+            style=str(input_data.get("style") or ""),
+            headline=input_data.get("headline"),
+            subtitle=input_data.get("subtitle"),
+            cta=input_data.get("cta"),
+            image_brief=input_data.get("image_brief"),
+            negative_prompt=str(input_data.get("negative_prompt") or "")[:300],
+            seed=_int_or_none(input_data.get("seed")),
+        )
 
-            duration_ms = int((time.perf_counter() - start) * 1000)
+        try:
+            profile = await load_profile()
+            asset = await create_poster(post, profile, options, progress)
 
             self.status = "COMPLETED"
+            poster = asset.get("poster") or {}
 
             result = CreativeResult(
                 post_id=post_id,
-                concept=concept,
-                image_prompt=image_prompt,
-                aspect_ratio="1:1",
+                concept=asset.get("concept") or "",
+                image_prompt=asset.get("image_prompt") or "",
+                aspect_ratio=poster.get("ratio", options.ratio),
                 asset_id=asset["id"],
-                asset_path=f"/api/v1/assets/{asset_id}/file",
+                asset_path=f"/api/v1/assets/{asset['id']}/file",
+                layout=poster.get("layout", options.layout),
+                headline=poster.get("headline", ""),
+                subtitle=poster.get("subtitle", ""),
+                cta=poster.get("cta", ""),
+                formats={
+                    ext: f"/api/v1/assets/{asset['id']}/file?format={ext}"
+                    for ext in asset.get("formats", {})
+                },
             )
 
             return {
                 "agent": self.name,
                 "task_id": task_id,
                 "status": "COMPLETED",
-                "duration_ms": duration_ms,
+                "duration_ms": int((time.perf_counter() - start) * 1000),
                 "result": result.model_dump(),
             }
 
@@ -195,25 +128,3 @@ aspect_ratio
             logger.exception("Creative agent failed.")
 
             raise
-
-
-def _mock_svg(company: str, title: str) -> str:
-    """Placeholder image used in mock mode (text is HTML-escaped)."""
-
-    company = html.escape(company[:40])
-    lines = [html.escape(title[i : i + 34]) for i in range(0, min(len(title), 102), 34)] or [""]
-    text = "".join(
-        f'<text x="512" y="{520 + n * 56}" text-anchor="middle" fill="#ffffff" '
-        f'font-family="Arial, sans-serif" font-size="40" font-weight="bold">{line}</text>'
-        for n, line in enumerate(lines)
-    )
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">'
-        '<rect width="1024" height="1024" fill="#0b1020"/>'
-        '<circle cx="512" cy="280" r="120" fill="none" stroke="#5eead4" stroke-width="5"/>'
-        '<circle cx="512" cy="280" r="75" fill="none" stroke="#60a5fa" stroke-width="4"/>'
-        f"{text}"
-        f'<text x="512" y="900" text-anchor="middle" fill="#94a3b8" '
-        f'font-family="Arial, sans-serif" font-size="28">{company}</text>'
-        "</svg>"
-    )

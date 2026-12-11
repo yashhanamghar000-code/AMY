@@ -1,0 +1,4 @@
+# Optional: render JavaScript-heavy pages during research
+# (RESEARCH_USE_PLAYWRIGHT=true). After installing run: playwright install chromium
+-r base.txt
+playwright>=1.48,<2

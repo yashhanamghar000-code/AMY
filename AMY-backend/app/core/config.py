@@ -27,16 +27,21 @@ PROJECT_ROOT = BASE_DIR.parent
 DEV_SECRET_KEY = "dev-only-insecure-secret-key-change-me-0000"
 
 AIProviderName = Literal[
+    "ollama",
     "mock",
     "claude",
-    "openai",
-    "gemini",
     "bedrock",
 ]
 
 ImageProviderName = Literal[
+    "comfyui",
     "mock",
-    "openai",
+]
+
+SearchProviderName = Literal[
+    "duckduckgo",
+    "searxng",
+    "mock",
 ]
 
 
@@ -144,31 +149,71 @@ class Settings(BaseSettings):
     # AI provider layer (see app/ai/)
     # -----------------------------------------------------------------
 
-    ai_provider: AIProviderName = "claude"
-    ai_image_provider: ImageProviderName = "mock"
+    # Local by default: text through Ollama, images through ComfyUI.
+    ai_provider: AIProviderName = "ollama"
+    ai_image_provider: ImageProviderName = "comfyui"
 
     # Optional override of the provider's default text model.
     ai_model: str | None = None
 
-    ai_timeout_seconds: float = 180.0
-    ai_max_retries: int = 2
-    ai_max_output_tokens: int = 16000
+    ai_timeout_seconds: float = 300.0
+    ai_max_retries: int = 1
+    ai_max_output_tokens: int = 4096
 
-    # Claude (Anthropic)
+    # Ollama (local text model)
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3:8b"
+    ollama_num_ctx: int = 8192
+    ollama_temperature: float = 0.5
+    # How long Ollama keeps the model in memory after a request.
+    ollama_keep_alive: str = "5m"
+    # Qwen 3 "thinking" is slow and not needed for AMY's structured answers.
+    ollama_think: bool | None = False
+    ollama_json_repairs: int = 1
+
+    # ComfyUI (local image model)
+    comfyui_base_url: str = "http://127.0.0.1:8188"
+    comfyui_checkpoint: str = "sdxl_lightning_4step.safetensors"
+    # Workflow template name (file in app/ai/providers/comfyui/workflows or
+    # COMFYUI_WORKFLOW_DIR): sdxl_lightning | sdxl_standard | your own.
+    comfyui_workflow: str = "sdxl_lightning"
+    comfyui_workflow_dir: Path | None = None
+    comfyui_timeout_seconds: float = 300.0
+    # Override the template's steps / CFG (blank = template default).
+    image_steps: int | None = None
+    image_cfg: float | None = None
+    # 1.0 = SDXL native sizes (~1 megapixel). Lower (e.g. 0.75) on small GPUs.
+    image_resolution_scale: float = 1.0
+
+    # One GPU: unload one model before the other runs.
+    gpu_sequential_loading: bool = True
+
+    # Claude (Anthropic) - optional hosted text provider, never a fallback.
     anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
     claude_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     claude_refusal_fallback: bool = True
 
-    # OpenAI
-    openai_api_key: str | None = None
-    openai_model: str = "gpt-5.6"
-    openai_reasoning_model: str = "gpt-5.6"
-    openai_image_model: str = "gpt-image-2"
+    # -----------------------------------------------------------------
+    # Research engine (see app/research)
+    # -----------------------------------------------------------------
 
-    # Gemini (Google)
-    gemini_api_key: str | None = None
-    gemini_model: str | None = None
+    search_provider: SearchProviderName = "duckduckgo"
+    searxng_url: str | None = None
+    research_max_results: int = 6
+    research_fetch_pages: int = 3
+    research_page_chars: int = 4000
+    # Render JavaScript-heavy pages with Playwright (requirements/research.txt).
+    research_use_playwright: bool = False
+    research_timeout_seconds: float = 15.0
+
+    # -----------------------------------------------------------------
+    # Posters
+    # -----------------------------------------------------------------
+
+    poster_default_layout: str = "bottom_band"
+    poster_default_ratio: str = "1:1"
+    poster_fonts_dir: Path | None = None
 
     # AWS Bedrock (planned - see app/ai/providers/bedrock.py)
     bedrock_region: str | None = None
@@ -219,10 +264,12 @@ class Settings(BaseSettings):
 
     # Blank values in .env (e.g. ``OPENAI_MODEL=``) must not wipe defaults.
     @field_validator(
-        "openai_model",
-        "openai_reasoning_model",
-        "openai_image_model",
         "claude_model",
+        "ollama_model",
+        "ollama_base_url",
+        "comfyui_base_url",
+        "comfyui_checkpoint",
+        "comfyui_workflow",
         mode="before",
     )
     @classmethod
@@ -234,9 +281,12 @@ class Settings(BaseSettings):
     @field_validator(
         "ai_model",
         "anthropic_api_key",
-        "openai_api_key",
-        "gemini_api_key",
-        "gemini_model",
+        "searxng_url",
+        "comfyui_workflow_dir",
+        "poster_fonts_dir",
+        "image_steps",
+        "image_cfg",
+        "ollama_think",
         "bedrock_region",
         "bedrock_model_id",
         "linkedin_client_id",
@@ -335,14 +385,10 @@ class Settings(BaseSettings):
     def ai_configured(self) -> bool:
         """True when the selected AI provider has its credentials."""
 
-        if self.ai_provider == "mock":
-            return True
+        if self.ai_provider in {"mock", "ollama"}:
+            return True  # local: availability is checked live (/models/status)
         if self.ai_provider == "claude":
             return bool(self.anthropic_api_key)
-        if self.ai_provider == "openai":
-            return bool(self.openai_api_key)
-        if self.ai_provider == "gemini":
-            return bool(self.gemini_api_key and self.gemini_model)
         return False
 
 

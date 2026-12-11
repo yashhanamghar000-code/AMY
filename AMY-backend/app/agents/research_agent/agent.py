@@ -14,6 +14,7 @@ from app.integrations.search.factory import (
     get_search_provider,
 )
 from app.repositories import get_store
+from app.research.research_engine import filter_cited_sources, get_research_engine
 
 logger = logging.getLogger(__name__)
 
@@ -174,20 +175,23 @@ class ResearchAgent(BaseAgent):
             profile = await load_profile()
             company = company_name(profile)
 
-            search_provider = get_search_provider()
+            bundle = None
 
-            search_results = await search_provider.search(
-                topic
-            )
-
-            # -------------------------------------------------
-            # Convert search results into context
-            # -------------------------------------------------
-
-            source_context = "\n\n".join(
-                str(result)
-                for result in search_results
-            )
+            if settings.mock_mode:
+                search_results = await get_search_provider().search(topic)
+                source_context = "\n\n".join(
+                    str(result)
+                    for result in search_results
+                )
+            else:
+                # Real web research (independent of the AI model).
+                bundle = await get_research_engine().research(
+                    topic,
+                    context=str(profile.get("industry") or ""),
+                    sites=_sites(input_data, profile),
+                )
+                search_results = [source.public() for source in bundle.sources]
+                source_context = bundle.as_context()
 
             research_prompt = f"""
 Research the following topic for {company}:
@@ -213,6 +217,8 @@ Focus on:
 7. Reliable sources
 
 Clearly distinguish facts from interpretation.
+Only cite sources from AVAILABLE RESEARCH MATERIAL, using their exact URL.
+If the material is thin, say so in the summary instead of guessing.
 
 Do not fabricate:
 - statistics
@@ -303,9 +309,10 @@ Do not fabricate:
                     use_web_search=True,
                 )
 
-                result = ResearchResult.model_validate(
-                    response["data"]
-                )
+                data = dict(response["data"])
+                # Never keep a source the engine did not actually find.
+                data["sources"] = filter_cited_sources(data.get("sources") or [], bundle)
+                result = ResearchResult.model_validate(data)
 
             # -------------------------------------------------
             # Calculate duration
@@ -385,3 +392,14 @@ Do not fabricate:
                     "Research agent finished for task %s",
                     task_id,
                 )
+
+def _sites(input_data: dict[str, Any], profile: dict[str, Any]) -> list[tuple[str, str]]:
+    """Pages to read besides search: explicit URLs, and the company site on request."""
+
+    sites: list[tuple[str, str]] = []
+    for url in input_data.get("urls") or []:
+        if isinstance(url, str) and url.strip():
+            sites.append((url.strip(), "web"))
+    if input_data.get("include_company_site") and profile.get("website"):
+        sites.append((str(profile["website"]), "company_site"))
+    return sites[:5]

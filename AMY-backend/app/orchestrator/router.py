@@ -50,7 +50,20 @@ class CommandRouter:
         r"\bmake .*visual\b",
         r"\bcreate .*graphic\b",
         r"\bgenerate .*creative\b",
+        r"\b(create|make|generate|design) .*poster\b",
     ]
+
+    # Full pipeline: research -> post -> poster.
+    CAMPAIGN_PATTERNS = [
+        r"\bcampaign\b",
+        r"\bposter\b",
+        r"\bpost with (an? )?(image|poster|visual|graphic|creative)\b",
+        r"\bresearch\b.*\b(and|then)\b.*\b(write|create|draft|make)\b",
+        r"\bend[- ]to[- ]end\b",
+    ]
+
+    # "... for the post" means: a visual for an existing post.
+    EXISTING_POST_PATTERN = r"\bfor (the|this|that|my|our|last|latest) (linkedin )?post\b"
 
     LINKEDIN_PATTERNS = [
         r"\bpublish\b",
@@ -90,6 +103,13 @@ class CommandRouter:
 
         if not normalized:
             return "GENERAL"
+
+        if any(
+            re.search(pattern, normalized) for pattern in self.CAMPAIGN_PATTERNS
+        ) and not re.search(self.EXISTING_POST_PATTERN, normalized) and not any(
+            re.search(pattern, normalized) for pattern in self.SCHEDULE_PATTERNS
+        ):
+            return "CAMPAIGN"
 
         if re.search(
             self.CONTENT_FIRST_PATTERN,

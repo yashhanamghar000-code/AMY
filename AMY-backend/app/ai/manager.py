@@ -23,6 +23,7 @@ from app.ai.interfaces import (
     AIProvider,
     AIRequest,
     AIResponse,
+    ImageOptions,
     ImageProvider,
     ImageResult,
 )
@@ -102,19 +103,33 @@ class AIManager:
         )
         return await self._call("json", self.provider.generate_json, request)
 
-    async def generate_image(self, *, prompt: str, output_path: Path) -> ImageResult:
-        return await self._with_timeout(
-            self.image_provider.generate_image(prompt, output_path)
+    async def generate_image(
+        self,
+        *,
+        prompt: str,
+        output_path: Path,
+        options: ImageOptions | None = None,
+    ) -> ImageResult:
+        started = time.perf_counter()
+        result = await self._with_timeout(
+            self.image_provider.generate_image(prompt, output_path, options),
+            budget=self.settings.comfyui_timeout_seconds * 2 + 30,
         )
+        logger.info("AI image call ok in %d ms.", (time.perf_counter() - started) * 1000)
+        return result
 
     # -----------------------------------------------------------------
     # internals
     # -----------------------------------------------------------------
 
-    async def _with_timeout(self, awaitable):
+    async def _with_timeout(self, awaitable, budget: float | None = None):
         # Provider SDKs have their own per-request timeout and retries; this
-        # is the outer wall-clock guard for one logical call.
-        budget = self.settings.ai_timeout_seconds * (self.settings.ai_max_retries + 1)
+        # is the outer wall-clock guard for one logical call. Local models
+        # can wait for the GPU, so the JSON repair round-trip is included.
+        if budget is None:
+            budget = self.settings.ai_timeout_seconds * (
+                self.settings.ai_max_retries + 1 + self.settings.ollama_json_repairs
+            )
         try:
             return await asyncio.wait_for(awaitable, timeout=budget)
         except asyncio.TimeoutError as exc:

@@ -273,6 +273,9 @@ class WorkspaceStore:
     async def list_assets(self, limit: int = DEFAULT_LIST_LIMIT) -> list[dict[str, Any]]:
         return await self._list(ASSET, limit=limit)
 
+    async def update_asset(self, asset_id: str, **updates: Any) -> dict[str, Any] | None:
+        return await self._update(ASSET, asset_id, updates)
+
     # ------------------------------------------------------------------
     # Scheduled posts
     # ------------------------------------------------------------------

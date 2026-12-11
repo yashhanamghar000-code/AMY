@@ -5,6 +5,8 @@ Used for tests and for AI_PROVIDER=mock. It produces schema-valid data so
 code paths that need structured output can run without any API key.
 """
 
+import hashlib
+import random
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -14,6 +16,7 @@ from app.ai.interfaces import (
     AIProvider,
     AIRequest,
     AIResponse,
+    ImageOptions,
     ImageProvider,
     ImageResult,
 )
@@ -70,39 +73,69 @@ class MockAIProvider(AIProvider):
         )
 
 
-_SVG_TEMPLATE = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200"'
-    ' viewBox="0 0 1200 1200">\n'
-    '  <rect width="1200" height="1200" fill="#0f172a"/>\n'
-    '  <text x="600" y="560" text-anchor="middle" font-family="Arial"'
-    ' font-size="56" fill="#f8fafc">AMY visual concept</text>\n'
-    '  <text x="600" y="640" text-anchor="middle" font-family="Arial"'
-    ' font-size="28" fill="#94a3b8">{caption}</text>\n'
-    "</svg>\n"
-)
-
-
 class MockImageProvider(ImageProvider):
-    """Writes an SVG placeholder instead of calling an image model."""
+    """Draws a deterministic abstract background (PNG) instead of calling a model.
+
+    Lets the whole poster pipeline (composition, storage, preview) run
+    offline in tests and in MOCK_MODE.
+    """
 
     name = "mock"
 
-    async def generate_image(self, prompt: str, output_path: Path) -> ImageResult:
-        output_path = output_path.with_suffix(".svg")
+    async def generate_image(
+        self,
+        prompt: str,
+        output_path: Path,
+        options: ImageOptions | None = None,
+    ) -> ImageResult:
+        options = options or ImageOptions()
+        output_path = output_path.with_suffix(".png")
         output_path.parent.mkdir(parents=True, exist_ok=True)
-
-        caption = (
-            prompt[:60]
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-        )
-        output_path.write_text(
-            _SVG_TEMPLATE.format(caption=caption),
-            encoding="utf-8",
-        )
-
+        seed = options.seed if options.seed is not None else _seed_from(prompt)
+        draw_abstract_background(output_path, options.width, options.height, seed)
         return ImageResult(
             file_path=str(output_path),
-            mime_type="image/svg+xml",
+            mime_type="image/png",
+            width=options.width,
+            height=options.height,
+            seed=seed,
         )
+
+
+def _seed_from(text: str) -> int:
+    return int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16)
+
+
+def draw_abstract_background(path: Path, width: int, height: int, seed: int) -> None:
+    """Soft two-colour gradient with a few translucent circles."""
+
+    from PIL import Image, ImageDraw, ImageFilter
+
+    rng = random.Random(seed)
+    palettes = [
+        ((15, 23, 42), (37, 99, 235)),
+        ((17, 24, 39), (13, 148, 136)),
+        ((30, 27, 75), (147, 51, 234)),
+        ((12, 74, 110), (56, 189, 248)),
+        ((67, 20, 7), (234, 88, 12)),
+    ]
+    top, bottom = palettes[seed % len(palettes)]
+    small = Image.new("RGB", (64, 64))
+    for y in range(64):
+        t = y / 63
+        row = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
+        for x in range(64):
+            small.putpixel((x, y), row)
+    image = small.resize((width, height), Image.BICUBIC).convert("RGBA")
+
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    for _ in range(6):
+        r = rng.randint(min(width, height) // 8, min(width, height) // 2)
+        cx, cy = rng.randint(0, width), rng.randint(0, height)
+        draw.ellipse(
+            (cx - r, cy - r, cx + r, cy + r),
+            fill=(255, 255, 255, rng.randint(14, 40)),
+        )
+    overlay = overlay.filter(ImageFilter.GaussianBlur(radius=max(4, width // 60)))
+    Image.alpha_composite(image, overlay).convert("RGB").save(path, "PNG")

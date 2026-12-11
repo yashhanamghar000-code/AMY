@@ -18,16 +18,10 @@ def _claude(settings: Settings) -> AIProvider:
     return ClaudeProvider(settings)
 
 
-def _openai(settings: Settings) -> AIProvider:
-    from app.ai.providers.openai.client import OpenAIProvider
+def _ollama(settings: Settings) -> AIProvider:
+    from app.ai.providers.ollama.provider import OllamaProvider
 
-    return OpenAIProvider(settings)
-
-
-def _gemini(settings: Settings) -> AIProvider:
-    from app.ai.providers.gemini import GeminiProvider
-
-    return GeminiProvider(settings)
+    return OllamaProvider(settings)
 
 
 def _bedrock(settings: Settings) -> AIProvider:
@@ -43,9 +37,8 @@ def _mock(settings: Settings) -> AIProvider:
 
 
 TEXT_PROVIDERS: dict[str, Callable[[Settings], AIProvider]] = {
+    "ollama": _ollama,
     "claude": _claude,
-    "openai": _openai,
-    "gemini": _gemini,
     "bedrock": _bedrock,
     "mock": _mock,
 }
@@ -57,15 +50,15 @@ def _mock_image(settings: Settings) -> ImageProvider:
     return MockImageProvider()
 
 
-def _openai_image(settings: Settings) -> ImageProvider:
-    from app.ai.providers.openai.image import OpenAIImageProvider
+def _comfyui_image(settings: Settings) -> ImageProvider:
+    from app.ai.providers.comfyui.provider import ComfyUIImageProvider
 
-    return OpenAIImageProvider(settings)
+    return ComfyUIImageProvider(settings)
 
 
 IMAGE_PROVIDERS: dict[str, Callable[[Settings], ImageProvider]] = {
+    "comfyui": _comfyui_image,
     "mock": _mock_image,
-    "openai": _openai_image,
 }
 
 

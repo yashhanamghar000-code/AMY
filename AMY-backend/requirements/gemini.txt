@@ -1,3 +1,0 @@
-# Optional: only needed when AI_PROVIDER=gemini
--r base.txt
-google-genai>=1.0,<4

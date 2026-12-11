@@ -112,8 +112,13 @@ class ContentAgent(BaseAgent):
             memories = await memory_service.search(topic, limit=5)
             memory_context = "\n\n".join(item["content"] for item in memories)
 
-            research_reports = await store.list_research(limit=1)
-            latest_research = research_reports[-1] if research_reports else None
+            latest_research = None
+            if input_data.get("research_id"):
+                # Chained run (campaign): use exactly this research.
+                latest_research = await store.get_research(str(input_data["research_id"]))
+            if latest_research is None:
+                research_reports = await store.list_research(limit=1)
+                latest_research = research_reports[-1] if research_reports else None
 
             research_context = ""
             sources: list[str] = []

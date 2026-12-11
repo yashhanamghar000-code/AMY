@@ -178,9 +178,18 @@ def test_creative_image_is_served_only_to_members(account, make_account):
 
     response = account.get(f"/api/v1/assets/{asset_id}/file")
     assert response.status_code == 200
-    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.headers["content-type"].startswith("image/png")
+    assert response.content.startswith(b"\x89PNG")
     assert "sandbox" in response.headers["content-security-policy"]
-    assert b"Acme Analytics" in response.content
+
+    # The poster text is real text in the SVG export (not painted by a model).
+    svg = account.get(f"/api/v1/assets/{asset_id}/file?format=svg")
+    assert svg.headers["content-type"].startswith("image/svg+xml")
+    assert b"ACME ANALYTICS" in svg.content
+
+    jpg = account.get(f"/api/v1/assets/{asset_id}/file?format=jpg&download=true")
+    assert jpg.content.startswith(b"\xff\xd8")
+    assert "attachment" in jpg.headers["content-disposition"]
 
     stranger = make_account("stranger@other.test", "Other Co")
     assert stranger.get(f"/api/v1/assets/{asset_id}/file").status_code == 404

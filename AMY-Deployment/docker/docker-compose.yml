@@ -29,11 +29,20 @@ x-backend-env: &backend-env
   S3_BUCKET: ${S3_BUCKET:-}
   S3_REGION: ${S3_REGION:-}
   S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
-  AI_PROVIDER: ${AI_PROVIDER:-claude}
-  AI_IMAGE_PROVIDER: ${AI_IMAGE_PROVIDER:-mock}
+  AI_PROVIDER: ${AI_PROVIDER:-ollama}
+  AI_IMAGE_PROVIDER: ${AI_IMAGE_PROVIDER:-comfyui}
   AI_MODEL: ${AI_MODEL:-}
+  # Local models run on the host (GPU); containers reach them via host.docker.internal.
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+  COMFYUI_BASE_URL: ${COMFYUI_BASE_URL:-http://host.docker.internal:8188}
+  COMFYUI_CHECKPOINT: ${COMFYUI_CHECKPOINT:-sdxl_lightning_4step.safetensors}
+  COMFYUI_WORKFLOW: ${COMFYUI_WORKFLOW:-sdxl_lightning}
+  IMAGE_RESOLUTION_SCALE: ${IMAGE_RESOLUTION_SCALE:-1.0}
+  GPU_SEQUENTIAL_LOADING: ${GPU_SEQUENTIAL_LOADING:-true}
+  SEARCH_PROVIDER: ${SEARCH_PROVIDER:-duckduckgo}
+  SEARXNG_URL: ${SEARXNG_URL:-}
   CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
-  GEMINI_MODEL: ${GEMINI_MODEL:-}
   LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
   LINKEDIN_REDIRECT_URI: ${LINKEDIN_REDIRECT_URI:-http://localhost:8080/api/v1/linkedin/oauth/callback}
   LINKEDIN_API_VERSION: ${LINKEDIN_API_VERSION:-}
@@ -49,8 +58,6 @@ x-backend-env: &backend-env
   SECRET_KEY: ${SECRET_KEY:-}
   ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -97,6 +104,8 @@ services:
     environment:
       <<: *backend-env
       RUN_MIGRATIONS: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach Ollama / ComfyUI on the host
     volumes:
       - amy_storage:/app/storage
     depends_on:
@@ -113,6 +122,8 @@ services:
     command: ["python", "-m", "app.worker"]
     environment:
       <<: *backend-env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - amy_storage:/app/storage
     healthcheck:

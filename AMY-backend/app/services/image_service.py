@@ -1,0 +1,301 @@
+"""
+Poster pipeline: copy -> image prompt -> background image -> composition -> storage.
+
+Used by the creative agent (full run) and by the re-render endpoint
+(new text / layout on the same background, no GPU needed).
+
+Saved per poster (all through ``storage_backends``, never only in memory):
+* the generated background (asset_type ``background``)
+* the poster as PNG, JPEG and SVG (asset_type ``poster``; the PNG is the
+  main file, the others are listed in ``formats``)
+"""
+
+import asyncio
+import logging
+import shutil
+import tempfile
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from PIL import Image
+
+from app.agents.brand import company_name
+from app.ai.interfaces import ImageOptions
+from app.ai.manager import get_ai_manager
+from app.core.config import get_settings
+from app.core.tenancy import current_workspace_id
+from app.repositories import get_store
+from app.services import content_service
+from app.services.image_prompt_builder import build_image_prompt
+from app.services.poster.layouts import (
+    GENERATION_SIZES,
+    normalize_layout,
+    normalize_ratio,
+    normalize_style,
+)
+from app.services.poster.poster_composer import PosterSpec, render_png, render_svg, save
+from app.storage_backends import get_storage
+
+logger = logging.getLogger(__name__)
+
+Progress = Callable[[str, int], Awaitable[None]]
+
+MIME = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml"}
+
+
+async def _no_progress(message: str, percent: int) -> None:
+    return None
+
+
+@dataclass
+class PosterOptions:
+    ratio: str = "1:1"
+    layout: str = "bottom_band"
+    style: str = "corporate"
+    headline: str | None = None
+    subtitle: str | None = None
+    cta: str | None = None
+    image_brief: str | None = None
+    negative_prompt: str = ""
+    seed: int | None = None
+
+    def normalized(self) -> "PosterOptions":
+        self.ratio = normalize_ratio(self.ratio, get_settings().poster_default_ratio)
+        self.layout = normalize_layout(self.layout, get_settings().poster_default_layout)
+        self.style = normalize_style(self.style)
+        return self
+
+
+def brand_colors(profile: dict[str, Any]) -> tuple[str, str]:
+    colors = [c for c in (profile.get("brand_colors") or []) if isinstance(c, str)]
+    primary = colors[0] if colors else "#0f172a"
+    accent = colors[1] if len(colors) > 1 else "#2563eb"
+    return primary, accent
+
+
+def _key(asset_id: str, ext: str) -> str:
+    return f"workspaces/{current_workspace_id()}/images/{asset_id}.{ext}"
+
+
+async def _logo_file(profile: dict[str, Any], folder: Path) -> Path | None:
+    logo_id = profile.get("logo_asset_id")
+    if not logo_id:
+        return None
+    asset = await get_store().get_asset(str(logo_id))
+    if not asset or not asset.get("storage_key"):
+        return None
+    try:
+        data = await get_storage().read(asset["storage_key"])
+    except Exception:
+        logger.info("Brand logo could not be read; poster made without it.")
+        return None
+    path = folder / "logo"
+    path.write_bytes(data)
+    return path
+
+
+async def compose_and_store(
+    *,
+    background: Path,
+    post_id: str | None,
+    copy: dict[str, str],
+    options: PosterOptions,
+    profile: dict[str, Any],
+    background_asset_id: str | None,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Render the poster in all formats, save them and record the asset."""
+
+    work = Path(tempfile.mkdtemp(prefix="amy-poster-"))
+    try:
+        primary, accent = brand_colors(profile)
+        spec = PosterSpec(
+            headline=copy.get("headline") or "",
+            subtitle=copy.get("subtitle") or "",
+            cta=copy.get("cta") or "",
+            brand_name=company_name(profile),
+            primary_color=primary,
+            accent_color=accent,
+            layout=options.layout,
+            ratio=options.ratio,
+            logo_path=await _logo_file(profile, work),
+            fonts_dir=get_settings().poster_fonts_dir,
+        )
+
+        def render() -> dict[str, Path]:
+            with Image.open(background) as bg:
+                bg.load()
+                png = render_png(bg, spec)
+                files = {
+                    "png": save(png, work / "poster.png", "png"),
+                    "jpg": save(png, work / "poster.jpg", "jpeg"),
+                }
+                svg_path = work / "poster.svg"
+                svg_path.write_text(render_svg(bg, spec), encoding="utf-8")
+                files["svg"] = svg_path
+                return files
+
+        files = await asyncio.to_thread(render)
+
+        asset_id = str(uuid4())
+        storage = get_storage()
+        formats: dict[str, str] = {}
+        for ext, path in files.items():
+            key = _key(asset_id, ext)
+            await storage.save(path, key, MIME[ext])
+            formats[ext] = key
+
+        asset = await get_store().add_asset(
+            {
+                "id": asset_id,
+                "post_id": post_id,
+                "asset_type": "poster",
+                "storage_key": formats["png"],
+                "mime_type": MIME["png"],
+                "formats": formats,
+                "width": spec.size[0],
+                "height": spec.size[1],
+                "background_asset_id": background_asset_id,
+                "poster": {
+                    "headline": spec.headline,
+                    "subtitle": spec.subtitle,
+                    "cta": spec.cta,
+                    "layout": spec.layout,
+                    "ratio": spec.ratio,
+                    "style": options.style,
+                },
+                "concept": copy.get("image_brief", ""),
+                "provider": "local",
+                "created_at": time.time(),
+                **(extra or {}),
+            }
+        )
+        if post_id:
+            await get_store().update_post(post_id, image_asset_id=asset_id)
+        return asset
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+async def create_poster(
+    post: dict[str, Any],
+    profile: dict[str, Any],
+    options: PosterOptions,
+    progress: Progress = _no_progress,
+) -> dict[str, Any]:
+    """Full run: copy, background image (GPU), composition."""
+
+    options.normalized()
+    work = Path(tempfile.mkdtemp(prefix="amy-img-"))
+    try:
+        await progress("Writing the poster headline", 25)
+        copy = await content_service.poster_copy(post, profile)
+        for field in ("headline", "subtitle", "cta", "image_brief"):
+            value = getattr(options, field)
+            if value is not None and str(value).strip():
+                copy[field] = str(value).strip()
+
+        prompt = build_image_prompt(
+            copy["image_brief"],
+            style=options.style,
+            layout=options.layout,
+            profile=profile,
+            extra_negative=options.negative_prompt,
+        )
+
+        await progress("Painting the background image", 45)
+        width, height = GENERATION_SIZES[options.ratio]
+        result = await get_ai_manager().generate_image(
+            prompt=prompt.positive,
+            output_path=work / "background.png",
+            options=ImageOptions(
+                width=width,
+                height=height,
+                negative_prompt=prompt.negative,
+                seed=options.seed,
+                style=prompt.style,
+            ),
+        )
+
+        background_id = str(uuid4())
+        background_path = Path(result.file_path)
+        ext = background_path.suffix.lstrip(".") or "png"
+        background_key = _key(background_id, ext)
+        await get_storage().save(background_path, background_key, result.mime_type)
+        await get_store().add_asset(
+            {
+                "id": background_id,
+                "post_id": post.get("id"),
+                "asset_type": "background",
+                "storage_key": background_key,
+                "mime_type": result.mime_type,
+                "image_prompt": prompt.positive,
+                "negative_prompt": prompt.negative,
+                "seed": result.seed,
+                "width": result.width,
+                "height": result.height,
+                "created_at": time.time(),
+            }
+        )
+
+        await progress("Adding the headline, logo and brand colours", 80)
+        local_background = work / f"bg.{ext}"
+        local_background.write_bytes(await get_storage().read(background_key))
+        return await compose_and_store(
+            background=local_background,
+            post_id=post.get("id"),
+            copy=copy,
+            options=options,
+            profile=profile,
+            background_asset_id=background_id,
+            extra={"image_prompt": prompt.positive, "seed": result.seed},
+        )
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+async def rerender_poster(
+    poster: dict[str, Any],
+    profile: dict[str, Any],
+    changes: dict[str, Any],
+) -> dict[str, Any]:
+    """New text / layout / ratio on the existing background (CPU only, fast)."""
+
+    background_id = poster.get("background_asset_id")
+    background = await get_store().get_asset(str(background_id)) if background_id else None
+    if not background or not background.get("storage_key"):
+        raise ValueError("This image has no background to re-use. Generate a new image instead.")
+
+    current = dict(poster.get("poster") or {})
+    copy = {
+        "headline": str(changes.get("headline", current.get("headline", "")) or ""),
+        "subtitle": str(changes.get("subtitle", current.get("subtitle", "")) or ""),
+        "cta": str(changes.get("cta", current.get("cta", "")) or ""),
+        "image_brief": str(poster.get("concept") or ""),
+    }
+    options = PosterOptions(
+        ratio=changes.get("ratio") or current.get("ratio") or "1:1",
+        layout=changes.get("layout") or current.get("layout") or "bottom_band",
+        style=current.get("style") or "corporate",
+    ).normalized()
+
+    work = Path(tempfile.mkdtemp(prefix="amy-rerender-"))
+    try:
+        ext = Path(background["storage_key"]).suffix or ".png"
+        local = work / f"bg{ext}"
+        local.write_bytes(await get_storage().read(background["storage_key"]))
+        return await compose_and_store(
+            background=local,
+            post_id=poster.get("post_id"),
+            copy=copy,
+            options=options,
+            profile=profile,
+            background_asset_id=str(background_id),
+            extra={"image_prompt": poster.get("image_prompt"), "seed": poster.get("seed")},
+        )
+    finally:
+        shutil.rmtree(work, ignore_errors=True)

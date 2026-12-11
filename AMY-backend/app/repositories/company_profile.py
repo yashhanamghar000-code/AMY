@@ -5,6 +5,7 @@ Filled in by each customer during onboarding and used by every agent to
 write in that company's voice. No company is hardcoded in the code.
 """
 
+import re
 from typing import Any
 
 LIST_FIELDS = (
@@ -14,6 +15,7 @@ LIST_FIELDS = (
     "preferred_hashtags",
     "topics_to_avoid",
     "competitors",
+    "brand_colors",
 )
 
 TEXT_FIELDS = (
@@ -26,6 +28,7 @@ TEXT_FIELDS = (
     "visual_style",
     "language",
     "region",
+    "logo_asset_id",
 )
 
 EMPTY_PROFILE: dict[str, Any] = {
@@ -61,6 +64,26 @@ def _clean_list(value: Any) -> list[str]:
     return items[:MAX_ITEMS]
 
 
+_HEX = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+
+
+def _clean_colors(values: list[str]) -> list[str]:
+    """Keep valid hex colours as #rrggbb (max 4: primary, accent, ...)."""
+
+    colors: list[str] = []
+    for value in values:
+        match = _HEX.match(value.strip())
+        if not match:
+            continue
+        hex_value = match.group(1)
+        if len(hex_value) == 3:
+            hex_value = "".join(ch * 2 for ch in hex_value)
+        color = f"#{hex_value.lower()}"
+        if color not in colors:
+            colors.append(color)
+    return colors[:4]
+
+
 def normalize_profile(data: dict[str, Any]) -> dict[str, Any]:
     """Return a profile with every known field, trimmed and bounded."""
 
@@ -71,6 +94,7 @@ def normalize_profile(data: dict[str, Any]) -> dict[str, Any]:
     for field in LIST_FIELDS:
         if field in data:
             profile[field] = _clean_list(data[field])
+    profile["brand_colors"] = _clean_colors(profile.get("brand_colors") or [])
     if not profile["language"]:
         profile["language"] = "English"
     return profile

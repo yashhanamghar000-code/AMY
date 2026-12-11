@@ -1,1 +1,87 @@
-# Placeholder: implementation will be added later.
+"""
+Short-form copy produced by the content model for creatives.
+
+* ``poster_copy``: headline, subtitle, CTA and an image brief (what the
+  picture should show, without any text) for one post.
+
+Mock mode derives the copy from the post itself, deterministically.
+"""
+
+import re
+from typing import Any
+
+from app.agents.brand import brand_block, company_name, render
+from app.ai.manager import get_ai_manager
+from app.core.config import get_settings
+
+POSTER_COPY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "headline": {"type": "string"},
+        "subtitle": {"type": "string"},
+        "cta": {"type": "string"},
+        "image_brief": {"type": "string"},
+    },
+    "required": ["headline", "subtitle", "cta", "image_brief"],
+    "additionalProperties": False,
+}
+
+POSTER_COPY_SYSTEM = """You are the art director of {company} ({industry}).
+You write the words for a LinkedIn poster and brief the illustrator.
+Rules:
+- headline: max 10 words, concrete benefit, no hashtags, no emojis
+- subtitle: max 18 words, supports the headline
+- cta: 2-4 words (e.g. "Book a demo")
+- image_brief: one or two sentences describing a photo or illustration
+  that fits the post. Describe scene, subject, mood, colours and camera
+  angle. The image must contain NO text, letters, logos or screens with text.
+- Do not invent numbers or claims that are not in the post."""
+
+
+def _words(text: str, limit: int) -> str:
+    words = text.split()
+    clipped = " ".join(words[:limit])
+    return clipped.rstrip(".,;:") + ("…" if len(words) > limit else "")
+
+
+def _mock_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
+    title = str(post.get("title") or post.get("hook") or "Your next step")
+    title = re.sub(r"^[^:]{1,40}:\s*", "", title) or title  # drop "Brand: " prefixes
+    hook = str(post.get("hook") or "")
+    cta = str(post.get("cta") or profile.get("preferred_cta") or "Learn more")
+    concept = str(post.get("visual_concept") or title)
+    return {
+        "headline": _words(title, 10),
+        "subtitle": _words(hook, 18) if hook and hook != title else "",
+        "cta": _words(cta, 4).rstrip("…").capitalize(),
+        "image_brief": concept,
+    }
+
+
+async def poster_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
+    if get_settings().mock_mode:
+        return _mock_copy(post, profile)
+
+    post_text = (
+        f"Title: {post.get('title', '')}\n"
+        f"Hook: {post.get('hook', '')}\n"
+        f"Body: {str(post.get('body', ''))[:2500]}\n"
+        f"CTA: {post.get('cta', '')}\n"
+        f"Visual idea from the writer: {post.get('visual_concept', '')}\n"
+    )
+    response = await get_ai_manager().generate_json(
+        instructions=render(POSTER_COPY_SYSTEM, profile),
+        input_text=(
+            f"Write the poster copy and image brief for this {company_name(profile)} "
+            f"LinkedIn post.\n\n{brand_block(profile)}\n\nPOST:\n{post_text}"
+        ),
+        schema_name="poster_copy",
+        schema=POSTER_COPY_SCHEMA,
+    )
+    data = response.data or {}
+    return {
+        "headline": _words(str(data.get("headline", "")), 12),
+        "subtitle": _words(str(data.get("subtitle", "")), 22),
+        "cta": _words(str(data.get("cta", "")), 5).rstrip("…"),
+        "image_brief": str(data.get("image_brief", ""))[:600],
+    }

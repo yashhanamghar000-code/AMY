@@ -23,6 +23,8 @@ PLANS: dict[str, list[str]] = {
     "KEYWORD_RESEARCH": ["keyword"],
     "CONTENT_GENERATION": ["content"],
     "CREATIVE_GENERATION": ["creative"],
+    # research -> post -> poster, each step feeding the next
+    "CAMPAIGN": ["research", "content", "creative"],
     "LINKEDIN_PUBLISH": [],
     "LINKEDIN_SCHEDULE": [],
 }
@@ -34,7 +36,10 @@ AI_INTENTS = {
     "KEYWORD_RESEARCH",
     "CONTENT_GENERATION",
     "CREATIVE_GENERATION",
+    "CAMPAIGN",
 }
+
+POSTER_KEYS = ("aspect_ratio", "layout", "style", "headline", "subtitle", "cta", "negative_prompt", "seed")
 
 UNSUPPORTED_MESSAGES = {
     "LINKEDIN_SCHEDULE": (
@@ -72,8 +77,17 @@ class TaskExecutor:
         self.router = CommandRouter()
         self.agent_manager = AgentManager()
 
-    async def _input_for(self, intent: str, command: str, task: dict[str, Any]) -> dict[str, Any]:
+    async def _input_for(
+        self,
+        intent: str,
+        command: str,
+        task: dict[str, Any],
+        agent_name: str = "",
+        results: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         store = get_store()
+        if intent == "CAMPAIGN":
+            return self._campaign_input(agent_name, command, task, results or {})
         if task.get("input"):
             return dict(task["input"])
         if intent == "CREATIVE_GENERATION":
@@ -91,6 +105,25 @@ class TaskExecutor:
             ]
             return {"topic": topic_from_command(command), "competitors": competitors}
         return {"topic": topic_from_command(command)}
+
+    @staticmethod
+    def _campaign_input(
+        agent_name: str, command: str, task: dict[str, Any], results: dict[str, Any]
+    ) -> dict[str, Any]:
+        given = dict(task.get("input") or {})
+        topic = str(given.get("topic") or topic_from_command(command))
+        if agent_name == "research":
+            return {
+                "topic": topic,
+                "urls": given.get("urls") or [],
+                "include_company_site": bool(given.get("include_company_site")),
+            }
+        if agent_name == "content":
+            return {"topic": topic, "research_id": (results.get("research") or {}).get("research_id")}
+        post_id = (results.get("content") or {}).get("post_id")
+        if not post_id:
+            raise ValueError("The post was not created, so there is nothing to illustrate.")
+        return {"post_id": post_id, **{k: given[k] for k in POSTER_KEYS if given.get(k) not in (None, "")}}
 
     async def _run_agent(self, *, task_id: str, agent_name: str, input_data: dict[str, Any]):
         agent = self.agent_manager.create_agent(agent_name)
@@ -174,7 +207,7 @@ class TaskExecutor:
                 await store.update_task_if(
                     task_id, {"RUNNING"}, progress=min(90, 10 + index * 25)
                 )
-                input_data = await self._input_for(intent, command, task)
+                input_data = await self._input_for(intent, command, task, agent_name, results)
                 results[agent_name] = await self._run_agent(
                     task_id=task_id, agent_name=agent_name, input_data=input_data
                 )

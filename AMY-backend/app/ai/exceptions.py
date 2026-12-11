@@ -78,3 +78,31 @@ TRANSIENT_ERRORS = (
     AITimeoutError,
     AIRateLimitError,
 )
+
+
+class AIModelUnavailableError(AIProviderError):
+    """A local model service is not running, or the model is not installed."""
+
+    def __init__(
+        self,
+        message: str = "The AI model is not available right now.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="AI_MODEL_UNAVAILABLE",
+            status_code=503,
+        )
+
+
+class AIOutOfMemoryError(AIProviderError):
+    """The GPU ran out of memory while running a model."""
+
+    def __init__(
+        self,
+        message: str = "The graphics card ran out of memory. Try a smaller image size.",
+    ) -> None:
+        super().__init__(
+            message,
+            code="AI_GPU_MEMORY",
+            status_code=503,
+        )

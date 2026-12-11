@@ -9,9 +9,6 @@ from app.core.config import Settings
 def make_settings(**overrides) -> Settings:
     base = {
         "anthropic_api_key": None,
-        "openai_api_key": None,
-        "gemini_api_key": None,
-        "gemini_model": None,
     }
     base.update(overrides)
     return Settings(_env_file=None, **base)
@@ -22,10 +19,32 @@ def test_mock_provider_selected():
     assert isinstance(provider, MockAIProvider)
 
 
-@pytest.mark.parametrize("name", ["claude", "openai", "gemini"])
-def test_missing_credentials_raise_configuration_error(name):
+def test_missing_credentials_raise_configuration_error():
     with pytest.raises(AIConfigurationError):
-        create_text_provider(make_settings(ai_provider=name))
+        create_text_provider(make_settings(ai_provider="claude"))
+
+
+def test_local_providers_are_the_default(monkeypatch):
+    monkeypatch.delenv("AI_PROVIDER", raising=False)
+    monkeypatch.delenv("AI_IMAGE_PROVIDER", raising=False)
+    from app.ai.providers.comfyui.provider import ComfyUIImageProvider
+    from app.ai.providers.ollama.provider import OllamaProvider
+
+    settings = Settings(_env_file=None)
+    assert settings.ai_provider == "ollama"
+    assert settings.ai_image_provider == "comfyui"
+    assert isinstance(create_text_provider(settings), OllamaProvider)
+    assert isinstance(create_image_provider(settings), ComfyUIImageProvider)
+
+
+@pytest.mark.parametrize("name", ["openai", "gemini"])
+def test_paid_providers_are_removed(name):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        make_settings(ai_provider=name)
+    with pytest.raises(ValidationError):
+        make_settings(ai_image_provider=name)
 
 
 def test_bedrock_is_not_implemented_yet():
@@ -47,7 +66,7 @@ def test_configuration_error_does_not_leak_provider_name():
         create_text_provider(make_settings(ai_provider="claude"))
 
     message = info.value.message.lower()
-    for vendor in ("claude", "anthropic", "openai", "gemini", "bedrock"):
+    for vendor in ("claude", "anthropic", "openai", "gemini", "bedrock", "ollama", "comfy"):
         assert vendor not in message
 
 
@@ -57,7 +76,8 @@ def test_mock_image_provider_selected():
 
 
 def test_blank_env_values_keep_defaults():
-    settings = make_settings(openai_model="", claude_model="  ", ai_model="")
-    assert settings.openai_model == "gpt-5.6"
+    settings = make_settings(ollama_model="", claude_model="  ", ai_model="", ollama_think="")
+    assert settings.ollama_model == "qwen3:8b"
+    assert settings.ollama_think is None
     assert settings.claude_model == "claude-opus-5-5"
     assert settings.ai_model is None

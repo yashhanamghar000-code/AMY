@@ -14,3 +14,13 @@ class CreativeResult(BaseModel):
     asset_id: str
 
     asset_path: str
+
+    layout: str = "bottom_band"
+
+    headline: str = ""
+
+    subtitle: str = ""
+
+    cta: str = ""
+
+    formats: dict[str, str] = {}

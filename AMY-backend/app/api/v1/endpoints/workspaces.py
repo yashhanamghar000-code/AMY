@@ -1,6 +1,13 @@
 """Workspaces (companies), company profile, members, invitations, usage, audit."""
 
-from fastapi import APIRouter, Depends, Request
+import asyncio
+import io
+import tempfile
+import time
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from app.api.dependencies import WorkspaceContext, current_user, require
@@ -12,6 +19,7 @@ from app.db.models import User
 from app.repositories import get_store
 from app.repositories.company_profile import missing_onboarding_fields
 from app.services import audit_service, email_service, usage_service
+from app.storage_backends import get_storage
 
 router = APIRouter(prefix="/workspaces", tags=["Workspaces"])
 
@@ -40,6 +48,7 @@ class ProfileUpdate(BaseModel):
     preferred_hashtags: list[str] | str | None = None
     topics_to_avoid: list[str] | str | None = None
     competitors: list[str] | str | None = None
+    brand_colors: list[str] | str | None = None
 
 
 class RoleChange(BaseModel):
@@ -110,6 +119,68 @@ async def update_profile(payload: ProfileUpdate, ctx: WorkspaceContext = Depends
         "success": True,
         "data": {"profile": profile, "missing": missing_onboarding_fields(profile)},
     }
+
+
+MAX_LOGO_BYTES = 2_000_000
+
+
+@router.post("/current/profile/logo")
+async def upload_logo(
+    file: UploadFile = File(...),
+    ctx: WorkspaceContext = Depends(require("manage_profile")),
+):
+    """Brand logo for posters. Re-encoded as PNG (strips metadata and payloads)."""
+
+    data = await file.read(MAX_LOGO_BYTES + 1)
+    if len(data) > MAX_LOGO_BYTES:
+        raise bad_request("The logo must be smaller than 2 MB.", "LOGO_TOO_LARGE")
+    try:
+        png = await asyncio.to_thread(_logo_to_png, data)
+    except ValueError as exc:
+        raise bad_request(str(exc), "LOGO_INVALID") from exc
+
+    asset_id = str(uuid4())
+    key = f"workspaces/{ctx.workspace_id}/brand/{asset_id}.png"
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as handle:
+        handle.write(png)
+        tmp = Path(handle.name)
+    await get_storage().save(tmp, key, "image/png")
+    await get_store().add_asset(
+        {
+            "id": asset_id,
+            "asset_type": "logo",
+            "storage_key": key,
+            "mime_type": "image/png",
+            "created_at": time.time(),
+        }
+    )
+    profile = await get_store().update_company_profile(logo_asset_id=asset_id)
+    await audit_service.record("profile.logo_updated")
+    return {"success": True, "data": {"profile": profile, "missing": missing_onboarding_fields(profile)}}
+
+
+@router.delete("/current/profile/logo")
+async def remove_logo(ctx: WorkspaceContext = Depends(require("manage_profile"))):
+    profile = await get_store().update_company_profile(logo_asset_id="")
+    await audit_service.record("profile.logo_removed")
+    return {"success": True, "data": {"profile": profile, "missing": missing_onboarding_fields(profile)}}
+
+
+def _logo_to_png(data: bytes) -> bytes:
+    from PIL import Image, UnidentifiedImageError
+
+    Image.MAX_IMAGE_PIXELS = 25_000_000
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format not in {"PNG", "JPEG", "WEBP"}:
+                raise ValueError("Upload a PNG, JPEG or WebP logo.")
+            image = image.convert("RGBA")
+            image.thumbnail((1200, 1200))
+            out = io.BytesIO()
+            image.save(out, "PNG", optimize=True)
+            return out.getvalue()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("The file is not a valid image.") from exc
 
 
 @router.post("/current/onboarding/complete")

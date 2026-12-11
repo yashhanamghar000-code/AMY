@@ -15,9 +15,14 @@ pydantic-settings>=2.7,<3
 
 httpx>=0.28,<1
 
-# AI providers (see app/ai). Claude is the default provider.
+# AI providers (see app/ai). Default is local: Ollama (text) + ComfyUI
+# (images), both reached over HTTP with httpx - no vendor SDK needed.
+# anthropic is only used when AI_PROVIDER=claude is chosen explicitly.
 anthropic>=2.18,<3
-openai>=1.0,<3
+
+# Posters (text/logo composition) and research page extraction
+pillow>=11,<13
+beautifulsoup4>=4.12,<5
 
 python-dotenv>=1.0,<2
 

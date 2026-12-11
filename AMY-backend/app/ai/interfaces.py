@@ -46,6 +46,22 @@ class AIResponse:
 class ImageResult:
     file_path: str
     mime_type: str
+    width: int | None = None
+    height: int | None = None
+    seed: int | None = None
+
+
+@dataclass(frozen=True)
+class ImageOptions:
+    """Generation parameters. Providers ignore what they cannot use."""
+
+    width: int = 1024
+    height: int = 1024
+    negative_prompt: str = ""
+    seed: int | None = None
+    steps: int | None = None
+    cfg: float | None = None
+    style: str | None = None
 
 
 class AIProvider(ABC):
@@ -73,5 +89,6 @@ class ImageProvider(ABC):
         self,
         prompt: str,
         output_path: Path,
+        options: ImageOptions | None = None,
     ) -> ImageResult:
         raise NotImplementedError

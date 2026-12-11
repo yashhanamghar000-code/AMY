@@ -63,3 +63,12 @@ def test_creative_request_not_hijacked_by_content_rule():
         router.classify("Create an image for the LinkedIn post")
         == "CREATIVE_GENERATION"
     )
+
+
+def test_campaign_commands():
+    router = CommandRouter()
+
+    assert router.classify("Create a poster about our new rye bread") == "CAMPAIGN"
+    assert router.classify("Research green steel and write a post") == "CAMPAIGN"
+    assert router.classify("Make a LinkedIn post with an image about hiring") == "CAMPAIGN"
+    assert router.classify("Create a poster for the post") == "CREATIVE_GENERATION"

@@ -26,6 +26,7 @@ CAPABILITIES = {
     "manage_profile": ADMIN,
     "manage_members": ADMIN,
     "view_audit_log": ADMIN,
+    "manage_models": ADMIN,
     "manage_billing": OWNER,
 }
 
