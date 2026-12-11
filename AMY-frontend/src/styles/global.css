@@ -695,20 +695,12 @@ code { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); }
 
 @media (max-width: 1100px) {
   .tn-task { display: none; }
-  .pg-agent { width: 290px; }
-  .pg-feed { width: 280px; }
 }
 
 @media (max-width: 900px) {
   .split, .calendar-layout, .settings-layout, .form-row, .auth-page { grid-template-columns: 1fr; }
   .auth-hero { display: none; }
   .split > :first-child { position: static; max-height: none; }
-  .pg-feed { top: auto; bottom: 150px; max-height: 40%; }
-  .pg-feed.collapsed { max-height: none; }
-  .pg-agent { max-height: 46%; }
-  .pg-agent .agent-details { display: none; }
-  .pg-agent .fp-body { padding-bottom: 8px; }
-  .pg-objects { display: none; }
 }
 
 @media (max-width: 640px) {
@@ -718,16 +710,12 @@ code { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); }
   .tn-links a { padding: 6px 7px; }
   .tn-status { padding: 4px 7px; }
   .page { padding: 16px 12px 40px; }
-  .pg-agent { top: 60px; left: 8px; right: 8px; width: auto; }
-  .pg-feed { left: 8px; right: 8px; width: auto; bottom: 168px; }
   .pg-console { bottom: 8px; width: calc(100% - 16px); }
   .console-line .prompt { display: none; }
   .topnav { min-width: 0; }
   .tn-links { flex: 1; min-width: 0; }
   .tn-links a[href="/settings"] { display: none; }
-  .pg-feed { max-height: 24%; }
-  .pg-controls { top: 196px; right: 8px; bottom: auto; }
-  .pg-objects { display: flex; }
+
   /* inspect panel becomes a bottom sheet */
   .pg-inspect {
     top: auto;
@@ -740,4 +728,120 @@ code { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); }
     animation: sheet .2s steps(4);
   }
   @keyframes sheet { from { transform: translateY(30%); } }
+}
+
+/* =====================================================================
+   Pixel office (team view)
+   ===================================================================== */
+
+.pg { background: #0b0f1a; }
+
+/* name tags, like a terminal label over each person */
+.tag-agent { gap: 3px; transform-origin: 50% 100%; }
+.tag-name {
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 1px;
+  color: #4ade80;
+  background: rgba(10, 14, 26, .82);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: lowercase;
+}
+.tag-agent.lead .tag-name { color: #fde047; }
+.tag-agent.mode-error .tag-name { color: #fca5a5; }
+.tag-name i { width: 5px; height: 5px; }
+.tag-bubble {
+  max-width: 190px;
+  padding: 3px 6px;
+  border: 1px solid rgba(253, 224, 71, .45);
+  background: rgba(10, 14, 26, .9);
+  font-size: 10px;
+}
+.tag-agent.mode-error .tag-bubble { border-color: rgba(248, 113, 113, .6); color: #fecaca; }
+
+/* left column: team + activity */
+.pg-side {
+  position: absolute;
+  top: 72px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+  pointer-events: none;
+}
+.pg-side > .fp { position: relative; inset: auto; width: auto; max-height: none; pointer-events: auto; }
+.pg-side > .pg-agent { flex: 0 1 auto; min-height: 0; }
+.pg-side > .pg-feed { flex: 1 1 140px; min-height: 0; }
+.pg-side > .pg-feed.collapsed { flex: none; }
+
+.agent-id { width: 100%; padding: 0 0 8px; border: 0; border-bottom: 1px dashed var(--line); background: transparent; text-align: left; }
+.agent-id:hover strong { color: var(--sky); }
+.agent-id-text { display: grid; gap: 1px; min-width: 0; }
+.agent-id-text .mode { overflow: hidden; color: var(--ink-2); font-family: var(--mono); font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+.roster { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.roster button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 4px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  text-align: left;
+}
+.roster button:hover { border-left-color: #fde047; background: rgba(253, 224, 71, .06); }
+.roster-avatar { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line-2); background: #2a2f45; }
+.roster-avatar .pixel-avatar { width: 24px; height: 24px; }
+.roster-avatar.mode-working { border-color: var(--cyan); box-shadow: 0 0 8px rgba(34, 211, 238, .45); }
+.roster-avatar.mode-completed { border-color: var(--ok); }
+.roster-avatar.mode-error { border-color: var(--danger); }
+.roster-text { display: grid; min-width: 0; }
+.roster-text strong { color: var(--ink); font-size: 11.5px; font-weight: 700; }
+.roster-text small { overflow: hidden; color: var(--muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+.roster-mode { padding: 1px 5px; border: 1px solid var(--line); color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.roster-mode.mode-working { border-color: rgba(34, 211, 238, .6); color: var(--cyan); }
+.roster-mode.mode-completed { border-color: rgba(74, 222, 128, .6); color: var(--ok); }
+.roster-mode.mode-error { border-color: rgba(248, 113, 113, .6); color: var(--danger); }
+
+.pg-console { left: calc(50% + 168px); width: min(640px, calc(100% - 380px)); }
+
+@media (max-width: 1100px) {
+  .pg-side { width: 280px; }
+  .pg-console { left: calc(50% + 148px); width: min(600px, calc(100% - 330px)); }
+}
+
+@media (max-width: 900px) {
+  .pg-side { top: 60px; right: 8px; bottom: auto; left: 8px; width: auto; max-height: 46%; gap: 6px; }
+  .pg-side > .pg-feed { flex: 0 1 auto; max-height: 130px; }
+  .pg-agent .fp-head { display: none; }
+  .pg-agent .fp-body { padding: 6px 8px; }
+  .agent-id { padding-bottom: 6px; }
+  .agent-id .agent-avatar { width: 32px; height: 32px; }
+  .agent-id .pixel-avatar { width: 28px; height: 28px; }
+  .roster { display: flex; gap: 4px; overflow-x: auto; }
+  .roster li { flex: none; }
+  .roster button { grid-template-columns: 26px auto; gap: 5px; padding: 3px 6px 3px 3px; border: 1px solid var(--line); border-left-width: 1px; }
+  .roster-avatar { width: 26px; height: 26px; }
+  .roster-avatar .pixel-avatar { width: 20px; height: 20px; }
+  .roster-text small, .roster-mode { display: none; }
+  .pg-console { left: 50%; width: calc(100% - 16px); bottom: 8px; }
+  .pg-controls { top: auto; right: 8px; bottom: 132px; }
+  .pg-objects { display: none; }
+}
+
+@media (max-width: 640px) {
+  .agent-id-text small:not(.mode) { display: none; }
+  .console-chips { display: none; }
+  .console-log { max-height: 20px; }
+  .console-log p:not(:last-child) { display: none; }
+  .pg-controls { bottom: 104px; }
+  .pg-zoom button { min-width: 30px; height: 28px; }
 }

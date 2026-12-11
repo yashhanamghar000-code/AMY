@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type
 
 import { useCommandCenter } from "../../contexts/CommandCenterContext";
 import { listTasks } from "../../services/api/tasks";
+import { WORKER_IDS, type WorkerId } from "./team";
 import {
   agentLiveReducer,
   createAgentLiveState,
@@ -15,6 +16,7 @@ interface AgentLiveValue {
   state: AgentLiveState;
   view: AgentView;
   dismissError: () => void;
+  clearWorker: (id: WorkerId) => void;
   refresh: () => void;
 }
 
@@ -23,6 +25,7 @@ const AgentLiveContext = createContext<AgentLiveValue | null>(null);
 const TERMINAL_EVENTS = new Set(["task.completed", "task.failed", "task.cancelled", "task.created"]);
 const COMPLETION_MS = 4000;
 const OFFLINE_POLL_MS = 4000;
+const WORKER_DONE_MS = 3500;
 
 /**
  * Live state of the one AMY agent for the whole app: task list from
@@ -85,9 +88,25 @@ export function AgentLiveProvider({ children, enabled = true }: { children: Reac
     return () => clearTimeout(timer);
   }, [state.celebrating]);
 
+  // A worker that finished shows it for a moment, then goes back to idle.
+  const finishedKey = WORKER_IDS.filter((id) => state.team[id].mode === "completed")
+    .map((id) => `${id}@${state.team[id].since}`)
+    .join(",");
+  useEffect(() => {
+    if (!finishedKey) return;
+    const timers = finishedKey.split(",").map((entry) => {
+      const [id, since] = entry.split("@");
+      return setTimeout(() => dispatch({ type: "worker/settle", id: id as WorkerId, since: Number(since) }), WORKER_DONE_MS);
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [finishedKey]);
+
   const view = useMemo(() => deriveView(state), [state]);
   const value = useMemo<AgentLiveValue>(
-    () => ({ state, view, dismissError: () => dispatch({ type: "error/dismiss" }), refresh }),
+    () => ({ state, view, dismissError: () => dispatch({ type: "error/dismiss" }),
+      clearWorker: (id: WorkerId) => dispatch({ type: "worker/clear", id }),
+      refresh,
+    }),
     [state, view, refresh]
   );
 

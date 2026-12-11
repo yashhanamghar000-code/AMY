@@ -212,29 +212,42 @@ schema is archived in `AMY-A&D/legacy/pgvector-schema/`.
 | `features/settings/` | Company profile, LinkedIn, team, plan & usage, audit log, my account |
 | `services/api/` | `client.ts` + `auth`, `workspaces`, `content`, `linkedin`, `billing`, `amy`, `tasks` |
 
-### 2.2 Visual design ("Pixel Playground")
+### 2.2 Visual design ("Pixel Playground" office)
 
-The home page is a full-screen isometric pixel-art office drawn on one `<canvas>`
-(no extra rendering library): floating platforms, a workstation, a task board,
-an inbox pad, a publish beacon and a holo display. **Exactly one pixel character
-represents AMY**, the single existing agent. The backend's specialist modules
-(research, competitor, keyword, content, creative, LinkedIn) are shown as AMY's
-current *skill*, never as extra characters.
+The home page is a top-down pixel-art office drawn on one `<canvas>` (no extra
+rendering library): back wall with windows, city skyline and a sky that follows
+the viewer's real clock (day/dusk/night), wall clock, a tasks TV, a LinkedIn
+publishing screen, wooden floor, lounge, kitchen, meeting corner, a kanban
+board and an inbox printer.
 
-State flow: WebSocket events (`task.created/started/completed/failed/cancelled`,
-`agent.started/progress/completed`, `post.*`) and `GET /tasks` → `agentModel`
-reducer → `deriveView` gives the mode (idle, thinking, working, completed, error)
-and the activity text → `CharacterController` walks the character between spots
-and plays the pose. The controller only adds a minimum on-screen time per state;
-it never invents a state. Nothing is shown that did not come from the backend:
-the activity feed lists only events received since the page opened; the board
-counts come from real tasks.
+**People = real agents.** AMY (orchestrator, "lead") has her own desk; each
+backend agent module (`research`, `competitor`, `keyword`, `content`,
+`creative` → "Image Agent", `linkedin`) and the post scheduler has one pixel
+person at its own desk (`features/playground/team.ts`). No character exists
+without a backend counterpart.
 
-Panels are DOM overlays (agent, activity feed, command console, controls,
-inspect panel; a bottom sheet under 640 px). The render loop stops while the
-tab is hidden, honours reduced motion and caps the pixel ratio at 2. Theme:
-dark navy with cyan accents, JetBrains Mono + Inter (bundled fonts); tokens
-are CSS variables at the top of `styles/global.css`.
+State flow (all real):
+* AMY: `agentModel.ts` → `deriveView` → idle (seated), thinking (walks to the
+  board, "?"), working (walks to stand by the agent whose `agent.started` step
+  is running), completed (✓), error (!).
+* Specialists: `team.ts` → `agent.started/progress/completed` for that agent
+  id, `task.failed`/`task.cancelled` for the task it was running; the scheduler
+  reacts to `post.scheduled/unscheduled/publish_failed`, the LinkedIn agent to
+  `post.published`. Working = typing with a live monitor and progress bar;
+  done = stands up with ✓ (3.5 s, then sits); error = hands on head until the
+  next step or "Clear". A seated idle person dozes ("zZ") after 60 s without
+  any activity.
+* A task known only from `GET /tasks` (page opened mid-run) is shown on the
+  agent its intent maps to (`INTENT_TO_AGENT`).
+* `CharacterController` paths around the furniture on a grid (BFS) and adds a
+  minimum on-screen time per state; it never invents a state.
+
+Panels are DOM overlays: left column (team roster + activity feed), command
+console, camera controls, inspect panel (any person, desk, board, printer,
+screen, event or task; bottom sheet on phones). Name tags follow characters
+and scale with zoom. The camera fits the office into the space the panels
+leave free (narrow screens frame the desk area). The render loop stops while
+the tab is hidden, honours reduced motion and caps the pixel ratio at 2.
 
 ### 2.3 API client contract
 

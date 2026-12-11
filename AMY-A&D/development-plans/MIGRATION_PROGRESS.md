@@ -64,3 +64,8 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   one pixel character for AMY, driven only by real task events and `GET /tasks`;
   top nav, floating agent/activity/console/inspect panels, zoom/pan, mobile bottom sheet.
   Backend unchanged. Frontend typecheck, 20 tests + build, Playwright desktop + mobile pass.
+* 2026-12-11 — Playground becomes a top-down pixel office (owner's reference video):
+  AMY as lead plus one pixel person per real backend agent and the scheduler, each driven
+  only by its own events; day/night sky from the real clock, publishing screen, kanban
+  board, inbox printer, team roster. Backend unchanged. Frontend typecheck, 27 tests +
+  build, Playwright desktop + mobile walkthrough pass.

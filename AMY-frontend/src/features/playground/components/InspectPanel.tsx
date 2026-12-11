@@ -1,6 +1,8 @@
 import { Link } from "../../../app/router";
 import { useAgentLive } from "../AgentLiveContext";
-import { intentLabel, isActive, skillLabel, type FeedItem, type LiveTask } from "../agentModel";
+import { agentName, intentLabel, isActive, type FeedItem, type LiveTask } from "../agentModel";
+import { WORKER_BY_ID, WORKER_MODE_LABEL, workerActivity, type WorkerId } from "../team";
+import { PixelAvatar } from "./PixelAvatar";
 import type { Target } from "../engine/scene";
 import { ago, clock, STATUS_TEXT } from "../format";
 import { AgentDetails } from "./AgentPanel";
@@ -12,11 +14,11 @@ export type Selection =
   | { type: "task"; id: string };
 
 const TITLE: Record<string, string> = {
-  agent: "AMY · AGENT",
-  workstation: "WORKSTATION",
+  agent: "AMY · LEAD AGENT",
+  workstation: "AMY'S DESK",
   board: "TASK BOARD",
-  inbox: "INBOX",
-  beacon: "PUBLISH BEACON",
+  inbox: "INBOX PRINTER",
+  beacon: "PUBLISHING SCREEN",
   event: "EVENT",
   task: "TASK",
 };
@@ -43,7 +45,7 @@ function TaskFacts({ task }: { task: LiveTask }) {
       <Row label="Task">{task.command || intentLabel(task.intent) || task.id}</Row>
       <Row label="Status">{STATUS_TEXT[task.status] ?? task.status}</Row>
       {task.intent && <Row label="Type">{intentLabel(task.intent)}</Row>}
-      {task.skill && <Row label="Skill">{skillLabel(task.skill)}</Row>}
+      {task.skill && <Row label="Agent">{agentName(task.skill)}</Row>}
       {task.progress !== null && (
         <Row label="Progress">
           <Progress value={task.progress} />
@@ -85,11 +87,68 @@ function TaskList({ title, tasks, onSelect }: { title: string; tasks: LiveTask[]
   );
 }
 
+function WorkerDetails({ id, onSelect }: { id: WorkerId; onSelect: (s: Selection) => void }) {
+  const { state, clearWorker } = useAgentLive();
+  const info = WORKER_BY_ID[id];
+  const w = state.team[id];
+  const task = w.taskId ? state.tasks[w.taskId] : undefined;
+  const events = state.feed.filter((f) => f.event.agent === id || (id === "scheduler" && f.event.type.startsWith("post.") && f.event.type !== "post.published") || (id === "linkedin" && f.event.type === "post.published"));
+  return (
+    <>
+      <div className="agent-id">
+        <span className={`agent-avatar mode-${w.mode}`}>
+          <PixelAvatar look={info.look} />
+        </span>
+        <span className="agent-id-text">
+          <strong>{info.name}</strong>
+          <small>{info.role}</small>
+        </span>
+      </div>
+      <Row label="Status">
+        <span className={`mode mode-${w.mode}`}>
+          <i />
+          {WORKER_MODE_LABEL[w.mode]}
+        </span>
+      </Row>
+      <Row label="Activity">{workerActivity(info, w)}</Row>
+      {w.mode === "working" && w.progress !== null && (
+        <Row label="Progress">
+          <Progress value={w.progress} />
+          <small className="dim">{w.progress}% · reported by the agent</small>
+        </Row>
+      )}
+      {w.message && w.mode === "working" && <Row label="Last message">{w.message}</Row>}
+      {task && <Row label="Task">{task.command || intentLabel(task.intent)}</Row>}
+      <Row label="Steps done">{w.finished} since this page opened</Row>
+      {w.mode === "error" && (
+        <div className="fp-error">
+          <strong>Error</strong>
+          <p>{w.error}</p>
+          <button type="button" className="px-btn" onClick={() => clearWorker(id)}>
+            Clear
+          </button>
+        </div>
+      )}
+      <h4 className="fp-sub">Recent activity</h4>
+      <Timeline items={events} onSelect={onSelect} />
+    </>
+  );
+}
+
 export function InspectPanel({ selection, onSelect, onClose }: { selection: Selection; onSelect: (s: Selection) => void; onClose: () => void }) {
   const { state, view } = useAgentLive();
   const all = state.order.map((id) => state.tasks[id]);
   const newest = (a: LiveTask, b: LiveTask) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0);
   let body;
+
+  if (selection.type.startsWith("worker:")) {
+    const id = selection.type.slice(7) as WorkerId;
+    return (
+      <FloatingPanel title={WORKER_BY_ID[id].name.toUpperCase()} className="pg-inspect" onClose={onClose}>
+        <WorkerDetails id={id} onSelect={onSelect} />
+      </FloatingPanel>
+    );
+  }
 
   switch (selection.type) {
     case "agent":
@@ -111,7 +170,7 @@ export function InspectPanel({ selection, onSelect, onClose }: { selection: Sele
           <Timeline items={state.feed.filter((f) => f.taskId === task.id)} onSelect={onSelect} />
         </>
       ) : (
-        <p className="dim">The workstation is free. AMY sits down here when she works on a task.</p>
+        <p className="dim">AMY's desk. She reads new tasks at the board, then stands with the agent doing each step.</p>
       );
       break;
     }
@@ -134,7 +193,7 @@ export function InspectPanel({ selection, onSelect, onClose }: { selection: Sele
       const received = state.feed.filter((f) => f.kind === "received");
       body = (
         <>
-          <p className="dim">New tasks land here, then go to the task board. Give AMY a task in the console below.</p>
+          <p className="dim">Prints a page for every new task AMY receives. Give AMY a task in the console below.</p>
           <Timeline items={received} onSelect={onSelect} />
         </>
       );
@@ -144,7 +203,7 @@ export function InspectPanel({ selection, onSelect, onClose }: { selection: Sele
       const posts = state.feed.filter((f) => f.kind === "post" || f.event.type === "post.publish_failed");
       body = (
         <>
-          <p className="dim">Lights up green when a post is published on LinkedIn, red when a scheduled publish fails.</p>
+          <p className="dim">Flashes when a post is published on LinkedIn, red when a scheduled publish fails.</p>
           <Timeline items={posts} onSelect={onSelect} />
           <p>
             <Link to="/calendar">Calendar →</Link> · <Link to="/posts">Posts →</Link>
@@ -164,7 +223,7 @@ export function InspectPanel({ selection, onSelect, onClose }: { selection: Sele
           <Row label="Event">
             <code>{e.type}</code>
           </Row>
-          {e.agent && <Row label="Skill">{skillLabel(e.agent)}</Row>}
+          {e.agent && <Row label="Agent">{agentName(e.agent)}</Row>}
           {typeof e.progress === "number" && <Row label="Progress">{e.progress}%</Row>}
           {item.taskId && state.tasks[item.taskId] && (
             <button type="button" className="px-btn" onClick={() => onSelect({ type: "task", id: item.taskId! })}>

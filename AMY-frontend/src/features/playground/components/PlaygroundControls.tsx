@@ -17,7 +17,7 @@ export function PlaygroundControls({
     <div className="pg-controls">
       <nav className="pg-objects" aria-label="Scene objects">
         <button type="button" onClick={() => onSelect("agent")}>AMY</button>
-        <button type="button" onClick={() => onSelect("workstation")}>Workstation</button>
+        <button type="button" onClick={() => onSelect("workstation")}>AMY's desk</button>
         <button type="button" onClick={() => onSelect("board")}>Task board</button>
       </nav>
       <div className="pg-zoom" role="group" aria-label="Camera">

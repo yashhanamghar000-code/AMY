@@ -1,7 +1,7 @@
 # CLAUDE.md — AMY-frontend
 
 React 19 + TypeScript 5.8 + Vite 6 app: auth, onboarding, Home ("Pixel Playground"), posts, calendar, settings.
-Design: "Pixel Playground" — dark isometric pixel world on a canvas, one pixel character = AMY (the only agent), floating panels, top nav; tokens are CSS variables at the top of `styles/global.css`.
+Design: "Pixel Playground" — a top-down pixel-art office on a canvas: AMY (the lead) plus one pixel person per real backend agent module (research, competitor, keyword, content, image, LinkedIn) and the scheduler; floating panels, top nav; tokens are CSS variables at the top of `styles/global.css`.
 Architecture: `../AMY-A&D/architecture/LLD/LLD.md` §2.
 
 ## Commands (from `AMY-frontend/`)
@@ -19,7 +19,7 @@ npm run build       # typecheck + vite build → dist/
 | Folder | Put here |
 |---|---|
 | `app/` | composition root + auth gating (`App.tsx`), `router/` (small History-API router), `routes/` table, `providers/`, `layouts/` (`TopNav`: links, AMY status, profile/company menu) |
-| `features/<feature>/` | a page + its components (e.g. `playground/`: `agentModel.ts`, `AgentLiveContext`, `engine/`, `components/`) |
+| `features/<feature>/` | a page + its components (e.g. `playground/`: `agentModel.ts` (AMY), `team.ts` (specialists), `AgentLiveContext`, `engine/` (office renderer, sprites, path-finding controller), `components/`) |
 | `components/common`, `components/ui` | reusable components with no feature logic |
 | `services/api/` | **all HTTP calls** — via `apiRequest` in `client.ts`; one module per resource |
 | `services/integrations/` | WebSocket and other external channels |
@@ -41,6 +41,8 @@ npm run build       # typecheck + vite build → dist/
 * Handle both backend error shapes through `ApiError` (already done by the client).
 * Use the design tokens (`var(--accent)`, `--surface`, `--radius` …) in `styles/global.css`; no new colours inline.
   Shared classes: `panel card`, `btn btn-primary`, `badge-*`, `field`, `notice`, playground `fp` floating panels.
-* Playground: **one character only, AMY**. Its state must come from real events / `GET /tasks`
-  via `agentModel.ts`; never add fake agents, fake activity or random state changes.
+* Playground: **one character per real agent** — AMY plus the modules in `app/agents/*` and the
+  scheduler (`team.ts` `WORKERS`). Add a character only when the backend has that agent.
+  States come only from real events / `GET /tasks` (`agentModel.ts`, `team.ts`); never add fake
+  employees, fake activity or random state changes.
 * Add/adjust tests for new services, reducers and flows; run typecheck + tests + build.

@@ -157,7 +157,7 @@ describe("App", () => {
     expect(await screen.findByText(/Cannot reach the AMY server/)).toBeTruthy();
   });
 
-  it("shows exactly one AMY character driven by real task events", async () => {
+  it("shows AMY and one character per real agent, driven by real task events", async () => {
     stubFetch((url) => {
       if (url.endsWith("/tasks")) {
         return json({ success: true, data: [] });
@@ -166,7 +166,11 @@ describe("App", () => {
     });
     render(<App />);
     await screen.findByLabelText("Command");
-    expect(document.querySelectorAll("[data-agent-character]").length).toBe(1);
+    // AMY + research, competitor, keyword, content, image, linkedin, scheduler
+    expect(document.querySelectorAll("[data-agent-character]").length).toBe(8);
+    expect(document.querySelectorAll('[data-agent-character="amy"]').length).toBe(1);
+    const worker = (id: string) => document.querySelector(`[data-worker-status="${id}"]`)?.textContent;
+    expect(worker("content")).toBe("Content Agent: Idle");
     expect(screen.getByText("No activity since this page opened. Give AMY a task below.")).toBeTruthy();
     expect(screen.getByText(/AMY status: Idle/)).toBeTruthy();
 
@@ -184,7 +188,9 @@ describe("App", () => {
       socket.emit({ type: "agent.started", task_id: "t1", agent: "content" });
       socket.emit({ type: "agent.progress", task_id: "t1", agent: "content", progress: 15, message: "Content Agent started working." });
     });
-    expect(screen.getByText(/AMY status: Working — Writing the post/)).toBeTruthy();
+    expect(screen.getByText(/AMY status: Working — Supervising the Content Agent/)).toBeTruthy();
+    expect(worker("content")).toBe("Content Agent: Working");
+    expect(worker("research")).toBe("Research Agent: Idle");
     expect(screen.getAllByText("Write about rye bread").length).toBeGreaterThan(0);
 
     act(() => {
@@ -192,12 +198,16 @@ describe("App", () => {
       socket.emit({ type: "task.completed", task_id: "t1", progress: 100, result: { content: { post_id: "p1" } } });
     });
     expect(screen.getByText(/AMY status: Task completed/)).toBeTruthy();
+    expect(worker("content")).toBe("Content Agent: Done");
 
     act(() => {
       socket.emit({ type: "task.created", task_id: "t2", intent: "RESEARCH", command: "Research trends" });
+      socket.emit({ type: "agent.started", task_id: "t2", agent: "research" });
       socket.emit({ type: "task.failed", task_id: "t2", error: "The AI service is not configured." });
     });
     expect(screen.getByText(/AMY status: Error — The AI service is not configured./)).toBeTruthy();
-    expect(document.querySelectorAll("[data-agent-character]").length).toBe(1);
+    expect(worker("research")).toBe("Research Agent: Error");
+    expect(worker("keyword")).toBe("Keyword Agent: Idle");
+    expect(document.querySelectorAll("[data-agent-character]").length).toBe(8);
   });
 });

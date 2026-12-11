@@ -1,13 +1,15 @@
 /**
- * Live model of the one AMY agent, built only from real data:
+ * Live model of AMY and her team, built only from real data:
  * the task list (GET /tasks) and the events streamed on /ws.
  *
- * AMY runs one pipeline per task; inside it, a "skill" module
- * (research, content, creative …) does each step. The backend names
- * these steps `agent.*` events; here they are AMY's current skill.
+ * AMY (the orchestrator) runs one pipeline per task; inside it a
+ * specialist agent module (research, content, creative …) does each
+ * step and reports `agent.*` events. AMY's own state is derived here;
+ * each specialist's state lives in `team` (see team.ts).
  */
 
 import type { Task, TaskEvent, TaskStatus } from "../../types/tasks";
+import { clearWorkerErrors, createTeam, isWorkerId, settleWorker, teamOnEvent, WORKER_BY_ID, type TeamState, type WorkerId } from "./team";
 
 export type AgentMode = "idle" | "thinking" | "working" | "completed" | "error";
 
@@ -56,6 +58,8 @@ export interface AgentLiveState {
   postSignal: { at: number; ok: boolean } | null;
   /** Bumped on task.created (the inbox pad reacts). */
   receivedSignal: number;
+  /** One entry per specialist agent module (real agent.* / post.* events). */
+  team: TeamState;
 }
 
 export type AgentLiveAction =
@@ -64,7 +68,9 @@ export type AgentLiveAction =
   | { type: "event"; event: TaskEvent; at: number }
   | { type: "connection"; connected: boolean }
   | { type: "completed/settle"; taskId: string }
-  | { type: "error/dismiss" };
+  | { type: "error/dismiss" }
+  | { type: "worker/settle"; id: WorkerId; since: number }
+  | { type: "worker/clear"; id: WorkerId };
 
 const ACTIVE: readonly TaskStatus[] = ["CREATED", "QUEUED", "RUNNING", "WAITING_FOR_INPUT", "CANCEL_REQUESTED"];
 const FEED_LIMIT = 80;
@@ -100,6 +106,9 @@ export const SKILL_ACTIVITY: Record<string, string> = {
 };
 
 export const skillLabel = (skill: string | null | undefined) => (skill ? SKILL_LABEL[skill] ?? skill : null);
+/** "Content Agent" for a backend agent id. */
+export const agentName = (agent: string | null | undefined) =>
+  isWorkerId(agent) ? WORKER_BY_ID[agent].name : agent ? `${agent} agent` : "An agent";
 export const intentLabel = (intent: string | null | undefined) => (intent ? INTENT_LABEL[intent] ?? intent : null);
 
 export function createAgentLiveState(): AgentLiveState {
@@ -114,6 +123,7 @@ export function createAgentLiveState(): AgentLiveState {
     lastCompletedId: null,
     postSignal: null,
     receivedSignal: 0,
+    team: createTeam(),
   };
 }
 
@@ -226,10 +236,19 @@ export function agentLiveReducer(state: AgentLiveState, action: AgentLiveAction)
       return state.celebrating === action.taskId ? { ...state, celebrating: null } : state;
 
     case "error/dismiss":
-      return { ...state, failure: null };
+      return { ...state, failure: null, team: clearWorkerErrors(state.team) };
 
-    case "event":
-      return applyEvent(state, action.event as TaskEvent & Record<string, unknown>, action.at);
+    case "worker/settle":
+      return { ...state, team: settleWorker(state.team, action.id, action.since) };
+
+    case "worker/clear":
+      return { ...state, team: clearWorkerErrors(state.team, action.id) };
+
+    case "event": {
+      const event = action.event as TaskEvent & Record<string, unknown>;
+      const next = applyEvent(state, event, action.at);
+      return { ...next, team: teamOnEvent(state.team, event, action.at) };
+    }
 
     default:
       return state;
@@ -264,7 +283,7 @@ function applyEvent(state: AgentLiveState, event: TaskEvent & Record<string, unk
     case "agent.started": {
       if (!task) return state;
       const next = upsert(state, { ...task, status: "RUNNING", skill: event.agent ?? task.skill, skillActive: true, progress, message: null });
-      return feed(next, { ...base, kind: "skill", title: `Using ${skillLabel(event.agent) ?? "a skill"}`, detail: null });
+      return feed(next, { ...base, kind: "skill", title: `${agentName(event.agent)} started`, detail: isWorkerId(event.agent) ? WORKER_BY_ID[event.agent].doing : null });
     }
     case "agent.progress": {
       if (!task) return state;
@@ -275,7 +294,7 @@ function applyEvent(state: AgentLiveState, event: TaskEvent & Record<string, unk
     case "agent.completed": {
       if (!task) return state;
       const next = upsert(state, { ...task, skillActive: false, progress });
-      return feed(next, { ...base, kind: "progress", title: `${skillLabel(event.agent) ?? "Step"} finished`, detail: null });
+      return feed(next, { ...base, kind: "progress", title: `${agentName(event.agent)} finished`, detail: null });
     }
     case "task.completed": {
       if (!task) return state;
@@ -343,7 +362,7 @@ export function deriveView(state: AgentLiveState): AgentView {
     const view = (mode: AgentMode, activity: string): AgentView => ({ mode, current, queued, activity, lastCompleted, failure });
     if (current.status === "RUNNING") {
       if (current.skillActive) {
-        return view("working", (current.skill && SKILL_ACTIVITY[current.skill]) || `Using ${skillLabel(current.skill)}`);
+        return view("working", `Supervising the ${agentName(current.skill)}`);
       }
       if (current.skill) {
         return view("thinking", "Planning the next step");

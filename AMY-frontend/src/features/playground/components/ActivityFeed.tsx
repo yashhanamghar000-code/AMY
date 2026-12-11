@@ -18,7 +18,8 @@ const ICON: Record<FeedItem["kind"], string> = {
 /** Real events from the agent, newest first. */
 export function ActivityFeed({ onSelect }: { onSelect: (item: FeedItem) => void }) {
   const { state } = useAgentLive();
-  const [open, setOpen] = useState(true);
+  // Starts folded on small screens so the office stays visible.
+  const [open, setOpen] = useState(() => typeof window === "undefined" || window.innerWidth > 900);
 
   return (
     <section className={`fp pg-feed ${open ? "" : "collapsed"}`} aria-label="Activity">
