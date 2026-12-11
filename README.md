@@ -64,6 +64,10 @@ npm run dev
 
 Open http://127.0.0.1:5173, click **Create an account**, and finish the
 onboarding (API docs: http://127.0.0.1:8000/docs).
+Leave `DATABASE_URL=` blank in `AMY-backend\.env` to use the local SQLite
+file. On Windows, a PostgreSQL `DATABASE_URL` needs uvicorn started with
+`--reload` (uvicorn's default Windows event loop is not supported by the async
+PostgreSQL driver).
 Shortcut: `AMY-Deployment\scripts\windows\setup.bat`, then `start_amy.bat`.
 
 ### Option B — local dev (macOS/Linux)

@@ -15,6 +15,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # AMY-backend/
 BASE_DIR = Path(__file__).resolve().parents[2]
+# Local dev default: a SQLite file (used when DATABASE_URL is unset or blank).
+DEFAULT_DATABASE_URL = f"sqlite+aiosqlite:///{(BASE_DIR / 'storage' / 'amy.db').as_posix()}"
 
 # Repository root (the folder that contains AMY-backend/, AMY-frontend/, ...)
 PROJECT_ROOT = BASE_DIR.parent
@@ -59,7 +61,7 @@ class Settings(BaseSettings):
     # Database (SQLite file for local dev; PostgreSQL in Docker/stage/prod)
     # -----------------------------------------------------------------
 
-    database_url: str = f"sqlite+aiosqlite:///{(BASE_DIR / 'storage' / 'amy.db').as_posix()}"
+    database_url: str = DEFAULT_DATABASE_URL
     # Create missing tables at start-up (dev/test). Stage/prod run
     # Alembic migrations instead (see AMY-Deployment/docker/backend).
     db_auto_create: bool = True
@@ -268,7 +270,11 @@ class Settings(BaseSettings):
     def _async_driver(cls, value):
         """Accept plain postgresql:// URLs and use the async psycopg driver."""
 
+        if value is None or (isinstance(value, str) and not value.strip()):
+            # ``DATABASE_URL=`` (as shipped in .env.example) means "use the default".
+            return DEFAULT_DATABASE_URL
         if isinstance(value, str):
+            value = value.strip()
             if value.startswith("postgres://"):
                 value = "postgresql://" + value[len("postgres://"):]
             if value.startswith("postgresql://"):
