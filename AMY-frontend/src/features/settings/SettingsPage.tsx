@@ -6,6 +6,7 @@ import { AccountSettings } from "./AccountSettings";
 import { AuditLogSettings } from "./AuditLogSettings";
 import { BillingSettings } from "./BillingSettings";
 import { CompanySettings } from "./CompanySettings";
+import { ModelStatusCard } from "../create/ModelStatusCard";
 import { LinkedInSettings } from "./LinkedInSettings";
 import { TeamSettings } from "./TeamSettings";
 
@@ -13,6 +14,7 @@ const TABS: { id: string; label: string; capability?: Capability; component: Com
   { id: "company", label: "Company profile", component: CompanySettings },
   { id: "linkedin", label: "LinkedIn", component: LinkedInSettings },
   { id: "team", label: "Team", component: TeamSettings },
+  { id: "models", label: "AI models", component: () => <ModelStatusCard /> },
   { id: "billing", label: "Plan & usage", component: BillingSettings },
   { id: "audit", label: "Audit log", capability: "view_audit_log", component: AuditLogSettings },
   { id: "account", label: "My account", component: AccountSettings },

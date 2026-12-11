@@ -27,6 +27,13 @@ LAYOUTS: dict[str, str] = {
     "top_banner": "Headline banner on top, image below",
 }
 
+LAYOUT_LABELS: dict[str, str] = {
+    "bottom_band": "Bottom band",
+    "left_panel": "Side panel",
+    "centered": "Centred headline",
+    "top_banner": "Top banner",
+}
+
 STYLES: dict[str, str] = {
     "corporate": "clean corporate photography, soft natural light, modern office, professional",
     "tech": "futuristic technology concept art, glowing abstract shapes, deep blue tones",

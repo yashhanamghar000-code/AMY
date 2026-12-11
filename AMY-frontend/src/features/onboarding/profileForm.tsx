@@ -17,6 +17,8 @@ export const EMPTY_PROFILE: CompanyProfile = {
   preferred_hashtags: [],
   topics_to_avoid: [],
   competitors: [],
+  brand_colors: [],
+  logo_asset_id: "",
 };
 
 export type ProfileSection = "company" | "audience" | "content";

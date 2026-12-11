@@ -8,3 +8,4 @@ export * as workspacesApi from "./workspaces";
 export * as contentApi from "./content";
 export * as linkedinApi from "./linkedin";
 export * as billingApi from "./billing";
+export * as creativeApi from "./creative";

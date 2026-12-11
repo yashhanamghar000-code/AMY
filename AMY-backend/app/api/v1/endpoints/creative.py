@@ -10,7 +10,7 @@ from app.orchestrator.task_manager import TaskManager
 from app.repositories import get_store
 from app.services import audit_service, usage_service
 from app.services.image_service import rerender_poster
-from app.services.poster.layouts import LAYOUTS, RATIOS, STYLES
+from app.services.poster.layouts import LAYOUT_LABELS, LAYOUTS, RATIOS, STYLES
 
 router = APIRouter(prefix="/creative", tags=["Creative"])
 
@@ -74,7 +74,9 @@ async def options(ctx: WorkspaceContext = Depends(require("read"))):
         "success": True,
         "data": {
             "ratios": [{"id": k, "label": RATIO_LABELS[k], "size": RATIOS[k]} for k in RATIOS],
-            "layouts": [{"id": k, "label": v} for k, v in LAYOUTS.items()],
+            "layouts": [
+                {"id": k, "label": LAYOUT_LABELS.get(k, k), "description": v} for k, v in LAYOUTS.items()
+            ],
             "styles": [{"id": k, "label": k.capitalize()} for k in STYLES],
         },
     }

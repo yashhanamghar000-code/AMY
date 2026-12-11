@@ -4,6 +4,7 @@ import { errorMessage, Loading, Notice } from "../../components/ui/Form";
 import { useAuth } from "../../contexts/AuthContext";
 import { getProfile, updateProfile } from "../../services/api/workspaces";
 import type { CompanyProfile } from "../../types/account";
+import { BrandAssets } from "./BrandAssets";
 import { cleanProfile, normalizeProfile, ProfileFields } from "../onboarding/profileForm";
 
 export function CompanySettings() {
@@ -62,6 +63,14 @@ export function CompanySettings() {
       <ProfileFields section="audience" profile={profile} onChange={change} disabled={readOnly || busy} />
       <h2>Content</h2>
       <ProfileFields section="content" profile={profile} onChange={change} disabled={readOnly || busy} />
+      <h2>Brand for posters</h2>
+      <BrandAssets
+        colors={profile.brand_colors}
+        onColors={(colors) => change("brand_colors", colors)}
+        logoAssetId={profile.logo_asset_id}
+        onLogo={(result) => setProfile((current) => (current ? { ...current, logo_asset_id: result.profile.logo_asset_id ?? "" } : current))}
+        disabled={readOnly || busy}
+      />
       {!readOnly && (
         <div className="form-actions">
           <button className="btn btn-primary" type="button" onClick={() => void save()} disabled={busy}>

@@ -19,6 +19,7 @@ interface FieldProps {
   required?: boolean;
   autoComplete?: string;
   disabled?: boolean;
+  maxLength?: number;
 }
 
 export function TextField({ label, value, onChange, type = "text", hint, ...rest }: FieldProps) {

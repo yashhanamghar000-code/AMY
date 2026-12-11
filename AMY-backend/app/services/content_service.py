@@ -48,12 +48,14 @@ def _mock_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
     title = str(post.get("title") or post.get("hook") or "Your next step")
     title = re.sub(r"^[^:]{1,40}:\s*", "", title) or title  # drop "Brand: " prefixes
     hook = str(post.get("hook") or "")
-    cta = str(post.get("cta") or profile.get("preferred_cta") or "Learn more")
+    # A button needs a short label; long sentence-style CTAs fall back.
+    candidates = [str(post.get("cta") or ""), str(profile.get("preferred_cta") or "")]
+    cta = next((c.strip().rstrip(".!") for c in candidates if c and len(c.split()) <= 4), "Learn more")
     concept = str(post.get("visual_concept") or title)
     return {
         "headline": _words(title, 10),
         "subtitle": _words(hook, 18) if hook and hook != title else "",
-        "cta": _words(cta, 4).rstrip("…").capitalize(),
+        "cta": cta[:1].upper() + cta[1:],
         "image_brief": concept,
     }
 

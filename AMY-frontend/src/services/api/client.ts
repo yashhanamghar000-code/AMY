@@ -85,7 +85,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (workspaceId) {
     headers[WORKSPACE_HEADER] = workspaceId;
   }
-  if (body !== undefined) {
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isForm) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -96,7 +97,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       signal: controller.signal,
     });
   } catch (error) {

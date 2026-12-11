@@ -92,6 +92,7 @@ export const INTENT_LABEL: Record<string, string> = {
   CREATIVE_GENERATION: "Create an image",
   LINKEDIN_PUBLISH: "Publish",
   LINKEDIN_SCHEDULE: "Schedule",
+  CAMPAIGN: "Research, post & poster",
   GENERAL: "General request",
 };
 

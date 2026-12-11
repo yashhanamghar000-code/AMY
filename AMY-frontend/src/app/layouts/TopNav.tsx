@@ -7,6 +7,7 @@ import { Link, useRouter } from "../router";
 
 const NAV = [
   { to: "/", label: "Playground" },
+  { to: "/create", label: "Create" },
   { to: "/posts", label: "Posts" },
   { to: "/calendar", label: "Calendar" },
   { to: "/settings", label: "Settings" },

@@ -24,6 +24,7 @@ export type Intent =
   | "CREATIVE_GENERATION"
   | "LINKEDIN_PUBLISH"
   | "LINKEDIN_SCHEDULE"
+  | "CAMPAIGN"
   | "GENERAL";
 
 export interface Task {
@@ -54,4 +55,5 @@ export interface TaskEvent {
   agent?: string;
   progress?: number;
   message?: string;
+  error?: string;
 }

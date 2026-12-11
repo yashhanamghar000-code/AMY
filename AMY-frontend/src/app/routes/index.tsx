@@ -4,6 +4,7 @@ import { AcceptInvitePage } from "../../features/auth/AcceptInvitePage";
 import { LoginPage } from "../../features/auth/LoginPage";
 import { SignupPage } from "../../features/auth/SignupPage";
 import { CalendarPage } from "../../features/calendar/CalendarPage";
+import { CreatePage } from "../../features/create/CreatePage";
 import { CreateWorkspacePage } from "../../features/onboarding/CreateWorkspacePage";
 import { PlaygroundPage } from "../../features/playground/PlaygroundPage";
 import { PostsPage } from "../../features/posts/PostsPage";
@@ -26,6 +27,7 @@ export const routes: readonly AppRoute[] = [
   { path: "/signup", title: "Create account", public: true, render: () => <SignupPage /> },
   { path: "/invite/:token", title: "Invitation", public: true, render: (p) => <AcceptInvitePage token={p.token} /> },
   { path: "/", title: "Playground", fullScreen: true, render: () => <PlaygroundPage /> },
+  { path: "/create", title: "Create", render: () => <CreatePage /> },
   { path: "/posts", title: "Posts", render: () => <PostsPage /> },
   { path: "/calendar", title: "Calendar", render: () => <CalendarPage /> },
   { path: "/settings", title: "Settings", render: () => <SettingsPage /> },

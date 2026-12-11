@@ -31,7 +31,8 @@ export type Capability =
   | "manage_profile"
   | "manage_members"
   | "view_audit_log"
-  | "manage_billing";
+  | "manage_billing"
+  | "manage_models";
 
 const CAPABILITY_ROLE: Record<Capability, Role> = {
   run_agents: "editor",
@@ -43,6 +44,7 @@ const CAPABILITY_ROLE: Record<Capability, Role> = {
   manage_members: "admin",
   view_audit_log: "admin",
   manage_billing: "owner",
+  manage_models: "admin",
 };
 
 export function roleCan(role: Role | undefined, capability: Capability): boolean {

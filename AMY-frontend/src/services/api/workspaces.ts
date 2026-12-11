@@ -25,6 +25,15 @@ export const getProfile = () => apiRequest<ProfileResponse>("/workspaces/current
 export const updateProfile = (profile: Partial<CompanyProfile>) =>
   apiRequest<ProfileResponse>("/workspaces/current/profile", { method: "PUT", body: profile });
 
+export function uploadLogo(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<ProfileResponse>("/workspaces/current/profile/logo", { method: "POST", body: form });
+}
+
+export const removeLogo = () =>
+  apiRequest<ProfileResponse>("/workspaces/current/profile/logo", { method: "DELETE" });
+
 export const completeOnboarding = () =>
   apiRequest<{ onboarding_completed: boolean }>("/workspaces/current/onboarding/complete", {
     method: "POST",

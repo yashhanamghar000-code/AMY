@@ -45,6 +45,10 @@ export interface CompanyProfile {
   preferred_hashtags: string[];
   topics_to_avoid: string[];
   competitors: string[];
+  /** Brand colours for posters (#rrggbb, up to 4). */
+  brand_colors: string[];
+  /** Uploaded logo (asset id), set via the logo endpoints only. */
+  logo_asset_id: string;
 }
 
 export interface ProfileResponse {
