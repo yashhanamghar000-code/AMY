@@ -53,14 +53,25 @@ resp = await ai.generate_json(instructions=..., input_text=..., schema_name="x",
                               schema=STRICT_SCHEMA, use_web_search=False)
 resp.data   # dict   (resp["data"] also works for old call sites)
 resp.text   # str
-await ai.generate_image(prompt=..., output_path=path)   # -> ImageResult(file_path, mime_type)
+await ai.generate_image(prompt=..., output_path=path,
+                        options=ImageOptions(width=1024, height=1024))  # -> ImageResult(file_path, mime_type, width, height, seed)
 ```
 
-* Provider by env: `AI_PROVIDER=claude|openai|gemini|mock` (`bedrock` = planned, raises),
-  `AI_IMAGE_PROVIDER=mock|openai`. Default text model for Claude: `CLAUDE_MODEL=claude-opus-5-5`.
+* Provider by env: `AI_PROVIDER=ollama|claude|mock` (`bedrock` = planned, raises),
+  `AI_IMAGE_PROVIDER=comfyui|mock`. Defaults: Ollama `qwen3:8b`, ComfyUI SDXL-Lightning.
+  OpenAI/Gemini were removed (ADR-012) — don't re-add paid providers or fallbacks.
+* GPU work runs under `get_gpu_manager().use("text"|"image")` (one job per process,
+  the other model unloaded first). Workflows: `ai/providers/comfyui/workflows/*.json`.
+* Research: `app/research` (`get_research_engine().research(...)`); outbound URLs
+  must pass `safety.ensure_public_url`; cite only sources in the bundle (`filter_cited_sources`).
+* Posters: `services/image_service.create_poster` / `rerender_poster`,
+  composer in `services/poster/` (Pillow + SVG). Model status: `services/model_status_service`.
+* Real-model check (GPU machine): `python -m scripts.check_local_ai`;
+  `AMY_LIVE_MODELS=1 pytest tests/live`. Normal tests use fake HTTP servers.
 * New provider: subclass `AIProvider` in `ai/providers/`, add a builder to `TEXT_PROVIDERS`
   in `ai/factory.py`, add tests in `tests/unit/ai/`. No agent changes.
-* Errors: raise/propagate `app.ai.exceptions.*`; messages must not name the vendor.
+* Errors: raise/propagate `app.ai.exceptions.*` (incl. `AIModelUnavailableError`,
+  `AIOutOfMemoryError`); messages give the user a fix, never URLs, prompts or keys.
 * Never log prompts, model output or keys; log metadata only.
 * Strict JSON schemas: `additionalProperties: false`, every property in `required`.
 

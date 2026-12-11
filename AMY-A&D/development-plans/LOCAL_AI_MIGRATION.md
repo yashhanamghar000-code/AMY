@@ -1,6 +1,7 @@
 # Local AI migration — audit and implementation plan
 
-Status: in progress (started 2026-12-11). Owner request: run AMY on two local
+Status: phases 1–8 implemented and tested in mock mode / against fake servers
+(2026-12-11). **Pending: one real inference run per model on the owner's GPU.** Owner request: run AMY on two local
 models (text + image) with no paid AI API.
 
 ## 1. Audit (baseline before any change)
@@ -69,7 +70,21 @@ Command / Create page
 7. Frontend: Create page (topic → research → post → poster), sources, model status, downloads.
 8. Docs + install guides; tests for every part (mock + fake HTTP servers).
 
-## 5. Verification limits
+## 5. Results
+
+| Phase | Status | Evidence |
+|---|---|---|
+| 1–2 Providers, GPU manager | ✅ fake servers · ⏳ real | `tests/unit/ai/test_ollama_provider.py`, `test_comfyui_provider.py` |
+| 3 Posters | ✅ | `tests/unit/services/test_poster.py` (4 layouts × 5 ratios, PNG/JPEG/SVG); visual check |
+| 4 Research | ✅ offline · 🟡 live web | `tests/unit/research/` (parsing, extraction, SSRF, citations) |
+| 5–6 Campaign + API | ✅ | `tests/integration/test_local_ai_flows.py` (campaign, re-render, isolation, model status per role, logo) |
+| 7 Frontend | ✅ | typecheck, 36 Vitest tests, build; Playwright run of Create → poster edit → download in mock mode |
+| 8 Docs | ✅ | `AMY-Deployment/docs/LOCAL_AI_SETUP.md`, ADR-012, HLD/LLD, CLAUDE.md files |
+| Real inference | ⏳ owner | `python -m scripts.check_local_ai` / `AMY_LIVE_MODELS=1 pytest tests/live` |
+
+Backend: 139 tests pass (+2 live tests skipped by default); ruff clean.
+
+## 6. Verification limits
 
 The build container has no GPU, Ollama or ComfyUI. Integrations are tested
 against fake HTTP servers that follow the documented Ollama / ComfyUI APIs.

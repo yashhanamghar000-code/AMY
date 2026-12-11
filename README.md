@@ -10,7 +10,8 @@ on LinkedIn.
 > Status: v0.3.0, multi-company. Each company is a separate **workspace**
 > (posts, brand profile, LinkedIn, team, usage). Data is stored in a database
 > (SQLite locally, PostgreSQL in Docker/stage/prod). Mock mode (default) runs
-> fully offline; real AI (Claude by default) and LinkedIn need keys.
+> fully offline. Real AI runs **locally on your GPU** (Ollama for text, ComfyUI
+> for images): no AI API keys, no per-call cost. LinkedIn needs your app's keys.
 
 ## Features
 
@@ -19,6 +20,9 @@ on LinkedIn.
 * Onboarding wizard: company, audience, brand voice, content pillars.
 * Command center with six agents; Posts (edit, review, approve, image, publish,
   schedule); Calendar; Settings (profile, LinkedIn, team, plan & usage).
+* **Create** page: research a topic on the web → LinkedIn post → branded poster
+  (4 layouts, LinkedIn sizes, PNG/JPG/SVG), with live progress and editing.
+* Local AI models with a status page; see `AMY-Deployment/docs/LOCAL_AI_SETUP.md`.
 * Plans with usage limits; Stripe subscriptions (optional).
 * Scales out: stateless API + Redis queue + worker processes.
 
@@ -86,10 +90,11 @@ cd AMY-frontend && npm ci && npm run dev
 Copy `AMY-backend/.env.example` to `AMY-backend/.env`. Keep `MOCK_MODE=true`
 to run without keys (LinkedIn then uses a demo connection and nothing is
 really posted). Outside development set `SECRET_KEY`. Each company connects
-LinkedIn through the app (needs `LINKEDIN_CLIENT_ID/SECRET` for your LinkedIn app). For real AI set `MOCK_MODE=false`, `AI_PROVIDER=claude`
-and `ANTHROPIC_API_KEY`. `AI_PROVIDER` can also be `openai` or `gemini`;
-AWS Bedrock is planned. Keys stay on the server, and users never see which
-provider is used. Never commit `.env`.
+LinkedIn through the app (needs `LINKEDIN_CLIENT_ID/SECRET` for your LinkedIn app). For real AI install the two local
+models ([LOCAL_AI_SETUP.md](AMY-Deployment/docs/LOCAL_AI_SETUP.md)) and set
+`MOCK_MODE=false` (`AI_PROVIDER=ollama`, `AI_IMAGE_PROVIDER=comfyui` are the
+defaults). `AI_PROVIDER=claude` + `ANTHROPIC_API_KEY` is an optional hosted
+alternative; AWS Bedrock is planned. Never commit `.env`.
 
 ## Branches
 

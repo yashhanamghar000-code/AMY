@@ -11,7 +11,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 | 2 | Migration plan + mapping | ✅ | `MIGRATION_MAPPING.md` |
 | 3 | Folder restructure (`git mv`, history kept) | ✅ | 263 renames detected vs `main` |
 | 4 | Backend layering (`core`, `api/v1`, `integrations`, `repositories`, `ai`) | ✅ | 37 tests pass; app imports |
-| 5 | Provider-independent AI layer (Claude default, OpenAI, Gemini, Mock) | ✅ (mock/fake-client) · 🟡 live calls | unit tests incl. Claude request shape; no keys available |
+| 5 | Provider-independent AI layer (now: Ollama + ComfyUI default, Claude opt-in, Mock; OpenAI/Gemini removed — ADR-012) | ✅ (mock/fake servers) · 🟡 real inference | `LOCAL_AI_MIGRATION.md` |
 | 5b | Bedrock provider | ⏳ | placeholder raises "not available yet" |
 | 6 | Hardcoded data removed/externalized | ✅ | company profile → `config/company_profile.json`; env-based URLs |
 | 7 | Bug fixes (S-1, TD-02/03/04/06/07/08/15/16/22/24/28/37/38, S-9) | ✅ | integration + unit tests |
@@ -37,6 +37,15 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 | 22 | Frontend: login, sign-up, invite, onboarding, posts, calendar, settings, workspace switcher | ✅ | typecheck, 19 tests, build, Playwright walkthrough |
 | 23 | Plans, usage limits, Stripe, audit log, rate limits, S3 option, metrics | ✅ · 🟡 Stripe live, S3, SMTP | tests (webhook signature, 402, audit); live services not verified |
 | 24 | Docker/compose: postgres, redis, backend (migrations), worker, frontend | ✅ config · 🟡 build | `docker compose config` ×3; no Docker daemon to build |
+
+## v0.4.0 — local AI
+
+| # | Phase | Status | Evidence |
+|---|---|---|---|
+| 25 | Ollama text provider, ComfyUI image provider, GPU manager; OpenAI/Gemini removed | ✅ fake servers · ⏳ real GPU run | unit tests; `scripts/check_local_ai.py` for the owner |
+| 26 | Research engine (search, page extraction, SSRF guard, only fetched sources cited) | ✅ offline · 🟡 live web | unit tests |
+| 27 | Posters: 4 layouts, 5 LinkedIn ratios, brand colours/logo, PNG/JPG/SVG, re-render | ✅ | unit + integration tests, visual check |
+| 28 | Campaign task, model status API, logo upload; Create page, AI models settings, brand assets UI | ✅ | 139 backend tests, 36 frontend tests, build, Playwright walkthrough (mock) |
 
 ## Remaining legacy items (intentionally not changed)
 * Backend placeholder modules (`app/tools/*`, `app/security/*`, `app/voice/*`,
@@ -69,3 +78,8 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   only by its own events; day/night sky from the real clock, publishing screen, kanban
   board, inbox printer, team roster. Backend unchanged. Frontend typecheck, 27 tests +
   build, Playwright desktop + mobile walkthrough pass.
+* 2026-12-11 — Local AI migration (ADR-012): Ollama (Qwen 3 8B) + ComfyUI
+  (SDXL-Lightning), research engine, poster composer, campaign flow, Create page,
+  model status. Backend 139 tests + ruff, frontend typecheck, 36 tests + build,
+  compose config ×3, Playwright walkthrough in mock mode pass. Real inference not
+  yet run (no GPU in the build container).

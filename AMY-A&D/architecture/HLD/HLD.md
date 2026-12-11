@@ -24,7 +24,8 @@ Bedrock provider (planned).
 | Owner / admin | Sign up, onboarding, team, LinkedIn connection, approve/publish/schedule, plan |
 | Editor | Run agents, write and edit posts, send for review |
 | Viewer | Read only |
-| AI provider (Claude default; OpenAI, Gemini optional) | Server-side generation, invisible to users |
+| Local AI models (Ollama: content; ComfyUI/SDXL: images); Claude optional | Server-side generation on the company's own GPU |
+| Public web (search engine + pages) | Research sources |
 | LinkedIn API | OAuth per workspace; publishing |
 | Google (optional) | Sign-in |
 | Stripe (optional) | Subscriptions |
@@ -40,7 +41,8 @@ flowchart LR
   api --> rd[(Redis<br/>queue, events, rate limits)]
   wk[AMY Worker<br/>agents + scheduler, N replicas] --> rd
   wk --> db
-  wk -->|AI layer| ai[(AI provider)]
+  wk -->|AI layer| ai[(Local models on GPU<br/>Ollama: content · ComfyUI: images)]
+  wk -->|research| web[(Public web<br/>search + pages)]
   wk -->|REST| li[(LinkedIn API)]
   api -->|OAuth| li
   api -.->|optional| st[(Stripe)]
@@ -113,7 +115,29 @@ sequenceDiagram
   W->>DB: scheduler claims due post once → publish to the workspace's LinkedIn
 ```
 
-### 5.3 Content lifecycle
+### 5.3 Research → post → poster (Create page)
+
+```mermaid
+sequenceDiagram
+  participant U as Editor (Create page)
+  participant API as API
+  participant W as Worker
+  participant WEB as Web
+  participant LLM as Content model (Ollama)
+  participant IMG as Image model (ComfyUI)
+  U->>API: POST /creative/campaigns (topic, URLs, size, layout, style)
+  API-->>U: task_id (progress over WebSocket)
+  W->>WEB: search + read top pages / company site (public URLs only)
+  W->>LLM: analyse sources → research (only fetched sources kept)
+  W->>LLM: write post in the brand voice
+  W->>LLM: poster headline, subtitle, button, image brief
+  W->>W: GPU manager unloads the content model
+  W->>IMG: SDXL-Lightning background at the ratio's size
+  W->>W: compose poster (brand colours, logo, text) → PNG, JPG, SVG
+  U->>API: edit text / layout / size → re-render (no new image)
+```
+
+### 5.4 Content lifecycle
 
 `DRAFT → REVIEW → APPROVED → (SCHEDULED →) PUBLISHING → PUBLISHED`.
 "Request changes" sends a post back to `DRAFT` with a note. Editing an approved
@@ -125,8 +149,11 @@ post returns it to `DRAFT` (re-approval needed).
   `WorkspaceStore` bound to the request's workspace ([ADR-008](../architecture-decisions/ADR-008-multi-tenant-workspaces.md)).
 * Access: HttpOnly session cookie, roles and capabilities, invitations, audit
   log, rate limits; CSRF header + WS origin check kept ([ADR-009](../architecture-decisions/ADR-009-accounts-sessions-roles.md)).
-* AI: business code calls only `AIManager`; the vendor is configuration and
-  never shown to users ([ADR-002](../architecture-decisions/ADR-002-provider-independent-ai-layer.md)).
+* AI: business code calls only `AIManager`; the provider is configuration
+  ([ADR-002](../architecture-decisions/ADR-002-provider-independent-ai-layer.md)).
+  Default is fully local — Ollama for text, ComfyUI/SDXL for images, no API keys,
+  no paid fallback ([ADR-012](../architecture-decisions/ADR-012-local-ai-models.md)).
+  Users see model availability; only admins see model names and GPU memory.
 * Plans and usage limits protect AI spend ([ADR-011](../architecture-decisions/ADR-011-plans-usage-billing.md)).
 
 ## 7. Quality attributes
@@ -137,11 +164,12 @@ post returns it to `DRAFT` (re-approval needed).
 | Security | Sessions, roles, tenant isolation, encrypted LinkedIn tokens, audit log, rate limits, non-root containers | Covered by tests |
 | Reliability | Persistent DB, atomic schedule claim, guarded status transitions | Verified (tests + e2e) |
 | Observability | Structured logs, `/metrics` (Prometheus), health checks DB/Redis | Metrics stack not deployed |
-| Testability | Mock mode; 72 backend tests (SQLite and PostgreSQL), 19 frontend tests, Playwright walkthrough | — |
+| Testability | Mock mode; 139 backend tests (SQLite and PostgreSQL; fake Ollama/ComfyUI servers), 36 frontend tests, Playwright walkthrough; opt-in live model tests | Real inference: owner's GPU |
 
 ## 8. Known limitations / next steps
 
-1. Live verification with real keys: Claude, LinkedIn OAuth, Google sign-in, Stripe, SMTP, S3.
+1. Live verification: local models on the owner's GPU (`scripts/check_local_ai.py`), LinkedIn OAuth, Google sign-in, Stripe, SMTP, S3.
+   One GPU job at a time per worker process.
 2. LinkedIn analytics ingestion and a real analytics dashboard.
 3. Bedrock provider (planned; not implemented).
 4. Database row-level security as defence in depth.

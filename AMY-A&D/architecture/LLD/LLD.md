@@ -20,7 +20,7 @@ models/database  (SQLAlchemy; schema ready, not used at runtime yet)
 ```
 
 Rule: a layer may depend only on layers below it and on `core`. Vendor SDKs
-(`anthropic`, `openai`, `google.genai`) are imported **only** inside
+(`anthropic`; HTTP clients for Ollama/ComfyUI) are used **only** inside
 `app/ai/providers/*`.
 
 ### 1.2 Package map
@@ -62,7 +62,7 @@ classDiagram
   }
   class ImageProvider {
     <<abstract>>
-    +generate_image(prompt, output_path) ImageResult
+    +generate_image(prompt, output_path, ImageOptions) ImageResult
   }
   class AIManager {
     -settings
@@ -81,43 +81,92 @@ classDiagram
     input_tokens
     output_tokens
   }
+  AIProvider <|-- OllamaProvider
   AIProvider <|-- ClaudeProvider
-  AIProvider <|-- OpenAIProvider
-  AIProvider <|-- GeminiProvider
   AIProvider <|-- BedrockProvider
   AIProvider <|-- MockAIProvider
-  ImageProvider <|-- OpenAIImageProvider
+  ImageProvider <|-- ComfyUIImageProvider
   ImageProvider <|-- MockImageProvider
+  OllamaProvider ..> GPUManager
+  ComfyUIImageProvider ..> GPUManager
   AIManager --> AIProvider
   AIManager --> ImageProvider
   AIManager ..> AIResponse
 ```
 
-* **Factory** (`ai/factory.py`): `TEXT_PROVIDERS` / `IMAGE_PROVIDERS` registries
-  map config names to builders; providers are imported lazily so an unused
-  SDK need not be installed (Gemini).
+Default since the local-AI migration ([ADR-012](../architecture-decisions/ADR-012-local-ai-models.md)):
+text = **Ollama** (Qwen 3 8B), images = **ComfyUI** (SDXL-Lightning). No paid
+provider is ever used as a fallback.
+
+* **Factory** (`ai/factory.py`): `TEXT_PROVIDERS` = `ollama`, `claude`, `bedrock`,
+  `mock`; `IMAGE_PROVIDERS` = `comfyui`, `mock`. Providers are imported lazily.
+  OpenAI and Gemini were removed (config rejects them).
 * **Manager** (`ai/manager.py`): one manager per process (`get_ai_manager()`),
-  provider built on first use (a missing key only fails the feature that needs
-  it). Outer wall-clock timeout = `AI_TIMEOUT_SECONDS × (AI_MAX_RETRIES+1)`;
-  one extra retry with exponential backoff for `AITimeoutError`/`AIRateLimitError`
-  on top of the SDK's own retries. Logs kind, latency and token counts only.
-* **Claude provider** (`ai/providers/claude.py`): `AsyncAnthropic(timeout, max_retries)`,
-  model `CLAUDE_MODEL` (default `claude-opus-5-5`), adaptive thinking (default),
-  `output_config.effort=CLAUDE_EFFORT`, structured output via
-  `output_config.format={"type":"json_schema","schema":…}`, web search tool
-  `web_search_20260318`, streaming with `get_final_message()`, up to 3
-  `pause_turn` continuations, `refusal`/`max_tokens` → `AIResponseError`,
-  optional server-side refusal fallback (beta `server-side-fallback-2026-07-01`,
-  `fallbacks="default"`, disable with `CLAUDE_REFUSAL_FALLBACK=false`).
-  SDK errors map to `AITimeoutError`, `AIRateLimitError`, `AIConfigurationError`,
-  `AIProviderError`.
-* **OpenAI provider**: original Responses API logic (strict `json_schema`,
-  `web_search` tool) behind the same interface; images via Images API.
-* **Gemini provider**: `google-genai` (`client.aio.models.generate_content`,
-  `response_json_schema`, `GoogleSearch` tool). Optional dependency
-  (`requirements/gemini.txt`). Implemented, **not verified against the live API**.
+  provider built on first use. Outer wall-clock timeout covers retries and
+  JSON repair rounds; images get `COMFYUI_TIMEOUT_SECONDS × 2 + 30`. Logs kind,
+  latency and token counts only.
+* **Prompt manager** (`ai/prompt_manager.py`): system prompts for JSON/text,
+  a strict-subset JSON-schema validator, tolerant JSON extraction (code fences),
+  repair prompt listing the validation errors.
+* **Ollama provider** (`ai/providers/ollama/`): `OllamaClient` (`/api/chat` with
+  `format=<schema>`, `options.num_ctx/temperature/num_predict`, `keep_alive`,
+  `think`; `/api/tags`, `/api/ps`, unload via `/api/generate keep_alive=0`).
+  JSON answers are validated; on failure up to `OLLAMA_JSON_REPAIRS` repair
+  rounds. `done_reason=length` → `AIResponseError`. Errors: connection →
+  `AIModelUnavailableError` ("not running"), 404/"not found" → "not installed",
+  CUDA OOM → `AIOutOfMemoryError`; a model that rejects `think` is retried without it.
+  `supports_web_search=False`: research material comes from `app/research`.
+* **ComfyUI provider** (`ai/providers/comfyui/`): `ComfyUIClient` (`POST /prompt`,
+  poll `GET /history/{id}`, `GET /view`, `POST /free`, `/system_stats`,
+  `/object_info/CheckpointLoaderSimple`). `ImageWorkflowManager` loads JSON
+  templates (`workflows/sdxl_lightning.json`, `sdxl_standard.json`, optional
+  `COMFYUI_WORKFLOW_DIR`) of the form `{meta: {bindings, output_node, …}, workflow}`;
+  bindings put checkpoint, prompts, size, seed, steps, cfg into node inputs.
+  Sizes snap to multiples of 64 (512–1536) × `IMAGE_RESOLUTION_SCALE`. On OOM:
+  `/free`, retry once at 75 %.
+* **GPU manager** (`ai/gpu_manager.py`): `use("text"|"image")` async context —
+  one GPU workload per process; when the kind changes and
+  `GPU_SEQUENTIAL_LOADING` is on, the other model is released first. `state()`
+  feeds the model status API; `query_gpu_memory()` reads `nvidia-smi`.
+* **LLM manager** (`ai/llm_manager.py`): installed/loaded state and VRAM of the
+  content model for `/models/status`.
+* **Claude provider** (`ai/providers/claude.py`): optional hosted alternative
+  (`AI_PROVIDER=claude` + key), unchanged: adaptive thinking, structured output,
+  web search tool, streaming, refusal fallback.
 * **Bedrock provider**: placeholder that raises "not available yet". **Not implemented.**
-* **Mock provider**: builds schema-valid fake JSON; mock image writes an SVG.
+* **Mock provider**: schema-valid fake JSON; mock image draws a deterministic PNG gradient.
+
+#### Research engine (`app/research/`)
+
+`ResearchEngine.research(topic, context, sites)` → `ResearchBundle`: up to two
+search queries (`DuckDuckGoSearch` HTML endpoint or `SearxngSearch`), dedupe,
+fetch the top `RESEARCH_FETCH_PAGES` pages (concurrency 3) and any given/company
+URLs, extract title/description/main text/date with BeautifulSoup (optional
+Playwright for JS pages). `safety.ensure_public_url` resolves the host and
+refuses non-global addresses; redirects are followed manually and re-checked;
+responses capped at 2 MB, HTML only. `as_context()` numbers sources `[n]` for the
+prompt; `filter_cited_sources` drops any URL the model cites that the engine did
+not fetch (no invented sources).
+
+#### Posters (`app/services/poster/`, `image_service.py`)
+
+Copy (`content_service.poster_copy`: headline, subtitle, CTA, image brief, JSON)
+→ `image_prompt_builder` (brief + style + layout composition hints + brand
+colours, negative prompt) → image at the SDXL size for the ratio
+(`GENERATION_SIZES`) → `poster_composer`: a plan of draw ops rendered by Pillow
+(PNG, JPEG) and as SVG (background embedded), layouts `bottom_band`,
+`left_panel`, `centered`, `top_banner`, ratios 1:1, 4:5, 1.91:1, 16:9, 9:16,
+Poppins fonts (OFL), text colour by contrast, auto-fit. Stored as a `poster`
+asset with `formats{png,jpg,svg}` and `background_asset_id`; re-render
+(`POST /creative/posters/{id}/render`) reuses the background (CPU only).
+
+#### Campaign task
+
+`POST /creative/campaigns` → task type `CAMPAIGN`, plan `research → content →
+creative`; each step gets the previous result (research id, post id). Progress
+is published as `agent.progress` events (WebSocket) with human-readable steps.
+`GET /models/status` returns availability for everyone and model names / GPU
+memory for `manage_models` (admin); never URLs or paths.
 
 Error codes returned to clients: `AI_NOT_CONFIGURED` (503), `AI_TIMEOUT` (504),
 `AI_RATE_LIMITED` (429), `AI_BAD_RESPONSE` (502), `AI_PROVIDER_ERROR` (502).
@@ -183,7 +232,9 @@ See `AMY-backend/.env.example`. Groups: application (`APP_ENV`, `MOCK_MODE`,
 (`SECRET_KEY`, `ENCRYPTION_KEY`, `SESSION_TTL_HOURS`, `ALLOW_SIGNUP`, `GOOGLE_*`),
 jobs (`QUEUE_BACKEND`, `REDIS_URL`, `WORKER_CONCURRENCY`, `SCHEDULER_POLL_SECONDS`),
 rate limits, billing (`STRIPE_*`), storage (`STORAGE_BACKEND`, `S3_*`), e-mail
-(`SMTP_*`), AI (`AI_PROVIDER`, …), LinkedIn app (`LINKEDIN_CLIENT_ID/SECRET`,
+(`SMTP_*`), AI (`AI_PROVIDER`, `AI_IMAGE_PROVIDER`, `OLLAMA_*`, `COMFYUI_*`,
+`IMAGE_*`, `GPU_SEQUENTIAL_LOADING`), research (`SEARCH_PROVIDER`, `SEARXNG_URL`,
+`RESEARCH_*`), posters (`POSTER_*`), LinkedIn app (`LINKEDIN_CLIENT_ID/SECRET`,
 `LINKEDIN_REDIRECT_URI`). There is no global company profile or LinkedIn token any more.
 
 ### 1.8 Persistence

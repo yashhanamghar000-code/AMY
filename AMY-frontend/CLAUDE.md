@@ -37,7 +37,11 @@ npm run build       # typecheck + vite build → dist/
 * Never hardcode a company name; show the workspace's data.
 * API base URL comes from `VITE_API_BASE_URL` (default `/api/v1`); never hardcode hosts.
 * `VITE_*` values are public (bundled). **No API keys or secrets in the frontend.**
-  The UI must not mention which AI vendor the backend uses.
+  The UI shows model availability from `/models/status`; model names/GPU only
+  when the API returns them (admins). Never show service URLs or ports.
+* Create page (`features/create/`): campaign progress comes only from real
+  `agent.*`/`task.*` events of that task (`campaignProgress.ts`); poster edits use
+  `renderPoster` (no new image), files via `assetUrl(id, format, download)`.
 * Handle both backend error shapes through `ApiError` (already done by the client).
 * Use the design tokens (`var(--accent)`, `--surface`, `--radius` …) in `styles/global.css`; no new colours inline.
   Shared classes: `panel card`, `btn btn-primary`, `badge-*`, `field`, `notice`, playground `fp` floating panels.

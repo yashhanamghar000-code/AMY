@@ -1,6 +1,6 @@
 # ADR-002 — Provider-independent AI layer, Claude as default
 
-**Status:** Accepted (2026-12-09)
+**Status:** Accepted (2026-12-09) · provider list superseded by [ADR-012](ADR-012-local-ai-models.md) (OpenAI/Gemini removed; Ollama + ComfyUI default)
 
 ## Context
 Agents called the OpenAI SDK directly. The owner wants Claude now, the option

@@ -26,14 +26,19 @@ curl -X POST http://127.0.0.1:8000/api/v1/amy/command \
 
 | `AI_PROVIDER` | Needs | Status |
 |---|---|---|
+| `ollama` (default) | Ollama + `ollama pull qwen3:8b` (local GPU) | implemented; tested against a fake server; run the real check below |
 | `mock` | nothing | verified |
-| `claude` (default) | `ANTHROPIC_API_KEY` | implemented; request shape unit-tested; live call not yet verified |
-| `openai` | `OPENAI_API_KEY` | original implementation behind new interface; live not verified |
-| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL`, `pip install -r requirements/gemini.txt` | implemented, not verified |
+| `claude` | `ANTHROPIC_API_KEY` (paid, opt-in, never a fallback) | implemented; live call not yet verified |
 | `bedrock` | — | **planned, not implemented** |
 
-With `MOCK_MODE=true` (default) agents never call any provider.
-Images: `AI_IMAGE_PROVIDER=mock` (SVG) or `openai`.
+Images: `AI_IMAGE_PROVIDER=comfyui` (default; ComfyUI + SDXL-Lightning) or `mock`
+(a locally drawn gradient). With `MOCK_MODE=true` (default) agents never call a model.
+Install guide: `../AMY-Deployment/docs/LOCAL_AI_SETUP.md`. Real inference check on the
+GPU machine:
+
+```bash
+.venv/bin/python -m scripts.check_local_ai          # Windows: .venv\Scripts\python -m scripts.check_local_ai
+```
 
 ## Tests and lint
 

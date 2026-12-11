@@ -26,9 +26,11 @@ Quote `"AMY-A&D"` in shell commands (`&`).
 2. **Secrets:** never in code, docs, Dockerfiles, Jenkinsfile, `VITE_*` vars or
    logs. Only `.env` (gitignored), container env, Jenkins credentials.
    Templates (`.env.example`) contain placeholders only.
-3. **AI vendor stays server-side and hidden.** Business code uses
-   `app.ai.manager.get_ai_manager()`; vendor SDKs only in `app/ai/providers/`.
-   Never expose the provider name in API responses or the UI.
+3. **AI stays server-side.** Business code uses `app.ai.manager.get_ai_manager()`;
+   provider code only in `app/ai/providers/`. Default is local: Ollama (text) +
+   ComfyUI/SDXL (images), no paid API, **never a paid fallback** (ADR-012).
+   Only admins may see model names/GPU memory (`/models/status`); never send
+   service URLs, ports or paths to the frontend.
 4. **No destructive actions without explicit owner approval:** DB reset/drop,
    migration rollback, deleting branches (esp. `main`), force-push, history
    rewrite, production deploys, credential changes.
@@ -54,4 +56,5 @@ docker compose -f AMY-Deployment/docker/docker-compose.yml up --build   # http:/
   workspace with `X-AMY-Workspace` (the frontend client adds all of this).
 * Data: SQLite (dev) / PostgreSQL via `DATABASE_URL`; Alembic migrations; every
   tenant row has `workspace_id` (ADR-008). Jobs: in-process or Redis + worker (ADR-010).
-* `MOCK_MODE=true` by default: no external calls.
+* `MOCK_MODE=true` by default: no external calls. Real models: `AMY-Deployment/docs/LOCAL_AI_SETUP.md`;
+  check them with `python -m scripts.check_local_ai` (AMY-backend, on the GPU machine).

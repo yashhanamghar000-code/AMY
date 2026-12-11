@@ -13,5 +13,6 @@
 | [009](ADR-009-accounts-sessions-roles.md) | Accounts, sessions and roles | Accepted |
 | [010](ADR-010-job-queue-and-worker.md) | Redis job queue and worker processes | Accepted |
 | [011](ADR-011-plans-usage-billing.md) | Plans, usage limits and Stripe billing | Accepted |
+| [012](ADR-012-local-ai-models.md) | Local AI models (Ollama + ComfyUI) as the default | Accepted |
 
 Template: Context · Decision · Consequences · Alternatives considered.
