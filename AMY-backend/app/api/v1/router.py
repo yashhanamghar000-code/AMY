@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    adaptations,
     agents,
     amy,
     analytics,
@@ -58,6 +59,7 @@ for module in (
     standup,
     brands,
     comments,
+    adaptations,
     approval_links,
     memory,
     settings,

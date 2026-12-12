@@ -73,6 +73,15 @@ export function TopNav() {
 
   useEffect(() => setOpen(false), [pathname]);
 
+  // Phones: the links scroll sideways; keep the current page's link visible.
+  const links = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const active = links.current?.querySelector<HTMLElement>("a.active");
+    if (active && links.current && links.current.scrollWidth > links.current.clientWidth) {
+      links.current.scrollLeft = active.offsetLeft - (links.current.clientWidth - active.offsetWidth) / 2;
+    }
+  }, [pathname]);
+
   const task = view.current;
 
   return (
@@ -82,7 +91,7 @@ export function TopNav() {
         <span>AMY</span>
       </Link>
 
-      <nav className="tn-links" aria-label="Main">
+      <nav className="tn-links" aria-label="Main" ref={links}>
         {NAV.map((item) => (
           <Link key={item.to} to={item.to} className={isActive(pathname, item.to) ? "active" : ""}>
             {item.label}

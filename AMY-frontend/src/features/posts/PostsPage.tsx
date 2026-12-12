@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useRouter } from "../../app/router";
 import { Badge, errorMessage, Loading, Notice } from "../../components/ui/Form";
@@ -70,7 +70,16 @@ export function PostsPage() {
     void load();
   }, [load, workspace?.id]);
 
-  const select = (id: string | null) => navigate(id ? `/posts?post=${encodeURIComponent(id)}` : "/posts", { replace: true });
+  const detail = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const stacked = () => typeof window !== "undefined" && window.innerWidth <= 900;
+  const select = (id: string | null) => {
+    navigate(id ? `/posts?post=${encodeURIComponent(id)}` : "/posts", { replace: true });
+    // Phones: list and post are stacked, so jump to the post (or back to the list).
+    if (stacked()) {
+      window.setTimeout(() => (id ? detail : list).current?.scrollIntoView?.({ block: "start" }), 0);
+    }
+  };
 
   const generate = async (event: FormEvent) => {
     event.preventDefault();
@@ -167,7 +176,7 @@ export function PostsPage() {
       </div>
 
       <div className="split">
-        <div className="post-list">
+        <div className="post-list" ref={list}>
           {!posts && !error && <Loading />}
           {posts?.length === 0 && (
             <div className="empty panel card">
@@ -191,7 +200,12 @@ export function PostsPage() {
             </button>
           ))}
         </div>
-        <div className="post-detail">
+        <div className="post-detail" ref={detail}>
+          {selected && (
+            <button type="button" className="btn btn-small back-to-list" onClick={() => select(null)}>
+              ← All posts
+            </button>
+          )}
           {selected ? (
             <PostEditor key={selected.id} post={selected} onChanged={load} onDeleted={() => { select(null); void load(); }} />
           ) : (

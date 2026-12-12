@@ -1,0 +1,105 @@
+# Hosted AMY with the local models on the same GPU server (I40).
+# Use together with the base stack (from the repository root):
+#
+#   docker compose --env-file AMY-Deployment/environments/gpu/.env \
+#     -f AMY-Deployment/docker/docker-compose.yml \
+#     -f AMY-Deployment/environments/gpu/docker-compose.gpu.yml up -d --build
+#
+# Guide: AMY-Deployment/docs/GPU_SERVER_HOSTING.md. Needs the NVIDIA driver and
+# the NVIDIA Container Toolkit on the server. Ollama and ComfyUI publish NO
+# ports: only the backend/worker reach them on the compose network.
+# No credentials in this file.
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  ollama:
+    <<: *gpu
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+    volumes:
+      - amy_ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # One-shot: downloads the content model into the ollama volume (quick if present).
+  ollama-pull:
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:-latest}
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen3:8b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  # One-shot: downloads the image checkpoint if it is missing (resumable).
+  comfyui-models:
+    image: curlimages/curl:${CURL_IMAGE_TAG:-latest}
+    restart: "no"
+    user: "10002:10002"
+    volumes:
+      - amy_comfy_models:/models
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        if test -s "/models/$${CHECKPOINT}"; then echo "checkpoint present"; else
+        curl -fL --retry 5 -C - -o "/models/$${CHECKPOINT}.part" "$${CHECKPOINT_URL}" &&
+        mv -f "/models/$${CHECKPOINT}.part" "/models/$${CHECKPOINT}"; fi
+    environment:
+      CHECKPOINT: ${COMFYUI_CHECKPOINT:-sdxl_lightning_4step.safetensors}
+      CHECKPOINT_URL: ${COMFYUI_CHECKPOINT_URL:-https://huggingface.co/ByteDance/SDXL-Lightning/resolve/main/sdxl_lightning_4step.safetensors}
+
+  comfyui:
+    <<: *gpu
+    image: ${AMY_REGISTRY:-local}/amy-comfyui:${COMFYUI_IMAGE_TAG:-dev}
+    build:
+      context: ../docker/comfyui
+      args:
+        COMFYUI_REF: ${COMFYUI_REF:-master}
+    restart: unless-stopped
+    volumes:
+      - amy_comfy_models:/opt/ComfyUI/models/checkpoints
+      - amy_comfy_output:/opt/ComfyUI/output
+    depends_on:
+      comfyui-models:
+        condition: service_completed_successfully
+
+  backend:
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      COMFYUI_BASE_URL: http://comfyui:8188
+    depends_on:
+      ollama:
+        condition: service_healthy
+      comfyui:
+        condition: service_healthy
+
+  # Keep ONE worker on a one-GPU server: AI jobs then run one at a time.
+  worker:
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      COMFYUI_BASE_URL: http://comfyui:8188
+
+  frontend:
+    ports: !override
+      # Bound to localhost: a TLS proxy (Caddy / nginx) on the host serves 443.
+      - "${AMY_BIND:-127.0.0.1}:${AMY_HTTP_PORT:-8080}:8080"
+
+volumes:
+  amy_ollama:
+  amy_comfy_models:
+  amy_comfy_output:

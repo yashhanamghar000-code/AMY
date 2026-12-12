@@ -128,6 +128,28 @@ async def _logo_file(profile: dict[str, Any], folder: Path) -> Path | None:
     return path
 
 
+async def _poster_spec(
+    copy: dict[str, Any], options: PosterOptions, profile: dict[str, Any], work: Path
+) -> PosterSpec:
+    primary, accent = brand_colors(profile)
+    return PosterSpec(
+        headline=copy.get("headline") or "",
+        subtitle=copy.get("subtitle") or "",
+        cta=copy.get("cta") or "",
+        brand_name=company_name(profile),
+        primary_color=primary,
+        accent_color=accent,
+        layout=options.layout,
+        ratio=options.ratio,
+        logo_path=await _logo_file(profile, work),
+        fonts_dir=get_settings().poster_fonts_dir,
+        badge=str(copy.get("badge") or ""),
+        source=str(copy.get("source") or ""),
+        chart=copy.get("chart") or [],
+        chart_unit=str(copy.get("chart_unit") or ""),
+    )
+
+
 async def compose_and_store(
     *,
     background: Path,
@@ -142,23 +164,7 @@ async def compose_and_store(
 
     work = Path(tempfile.mkdtemp(prefix="amy-poster-"))
     try:
-        primary, accent = brand_colors(profile)
-        spec = PosterSpec(
-            headline=copy.get("headline") or "",
-            subtitle=copy.get("subtitle") or "",
-            cta=copy.get("cta") or "",
-            brand_name=company_name(profile),
-            primary_color=primary,
-            accent_color=accent,
-            layout=options.layout,
-            ratio=options.ratio,
-            logo_path=await _logo_file(profile, work),
-            fonts_dir=get_settings().poster_fonts_dir,
-            badge=str(copy.get("badge") or ""),
-            source=str(copy.get("source") or ""),
-            chart=copy.get("chart") or [],
-            chart_unit=str(copy.get("chart_unit") or ""),
-        )
+        spec = await _poster_spec(copy, options, profile, work)
 
         def render() -> dict[str, Path]:
             with Image.open(background) as bg:
@@ -511,20 +517,10 @@ async def edit_poster(
         shutil.rmtree(work, ignore_errors=True)
 
 
-async def rerender_poster(
-    poster: dict[str, Any],
-    profile: dict[str, Any],
-    changes: dict[str, Any],
-) -> dict[str, Any]:
-    """New text / layout / ratio on the existing background (CPU only, fast)."""
-
+def _rerender_inputs(
+    poster: dict[str, Any], changes: dict[str, Any]
+) -> tuple[dict[str, Any], PosterOptions]:
     current = dict(poster.get("poster") or {})
-    background_id = poster.get("background_asset_id")
-    background = await get_store().get_asset(str(background_id)) if background_id else None
-    brand = current.get("background") == "brand"
-    if not brand and (not background or not background.get("storage_key")):
-        raise ValueError("This image has no background to re-use. Generate a new image instead.")
-
     copy = {
         "headline": str(changes.get("headline", current.get("headline", "")) or ""),
         "subtitle": str(changes.get("subtitle", current.get("subtitle", "")) or ""),
@@ -539,15 +535,37 @@ async def rerender_poster(
         template=changes.get("template", current.get("template")) or None,
         background=current.get("background") or "ai",
     ).normalized()
+    return copy, options
 
+
+async def _reused_background(
+    poster: dict[str, Any], options: PosterOptions, profile: dict[str, Any], work: Path
+) -> tuple[str | None, Path]:
+    """(background asset id, local file) of an existing poster; brand colours are redrawn."""
+
+    background_id = poster.get("background_asset_id")
+    background = await get_store().get_asset(str(background_id)) if background_id else None
+    if options.background == "brand":
+        return await _non_ai_background(options, profile, work)
+    if not background or not background.get("storage_key"):
+        raise ValueError("This image has no background to re-use. Generate a new image instead.")
+    ext = Path(background["storage_key"]).suffix or ".png"
+    local = work / f"bg{ext}"
+    local.write_bytes(await get_storage().read(background["storage_key"]))
+    return str(background_id), local
+
+
+async def rerender_poster(
+    poster: dict[str, Any],
+    profile: dict[str, Any],
+    changes: dict[str, Any],
+) -> dict[str, Any]:
+    """New text / layout / ratio on the existing background (CPU only, fast)."""
+
+    copy, options = _rerender_inputs(poster, changes)
     work = Path(tempfile.mkdtemp(prefix="amy-rerender-"))
     try:
-        if brand:  # brand-colour background: redraw (colours may have changed)
-            background_id, local = await _non_ai_background(options, profile, work)
-        else:
-            ext = Path(background["storage_key"]).suffix or ".png"
-            local = work / f"bg{ext}"
-            local.write_bytes(await get_storage().read(background["storage_key"]))
+        background_id, local = await _reused_background(poster, options, profile, work)
         return await compose_and_store(
             background=local,
             post_id=poster.get("post_id"),
@@ -557,6 +575,26 @@ async def rerender_poster(
             background_asset_id=str(background_id) if background_id else None,
             extra={"image_prompt": poster.get("image_prompt"), "seed": poster.get("seed")},
         )
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+async def poster_copy_png(poster: dict[str, Any], profile: dict[str, Any], ratio: str) -> bytes:
+    """The same poster at another size, as PNG bytes. Nothing is stored; the post keeps its poster."""
+
+    copy, options = _rerender_inputs(poster, {"ratio": ratio})
+    work = Path(tempfile.mkdtemp(prefix="amy-copy-"))
+    try:
+        _, local = await _reused_background(poster, options, profile, work)
+        spec = await _poster_spec(copy, options, profile, work)
+
+        def render() -> bytes:
+            with Image.open(local) as bg:
+                bg.load()
+                path = save(render_png(bg, spec), work / "copy.png", "png")
+                return path.read_bytes()
+
+        return await asyncio.to_thread(render)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

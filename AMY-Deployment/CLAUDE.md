@@ -17,6 +17,9 @@ deploy scripts. Architecture: `../AMY-A&D/deployment/DEPLOYMENT_ARCHITECTURE.md`
 | `scripts/deploy.sh`, `healthcheck.sh`, `local-up.sh` | SSH + compose deploy, health wait, local start |
 | `scripts/windows/` | Windows setup/start/stop helpers for local dev |
 | `monitoring/` | health/monitoring notes |
+| `environments/gpu/` | GPU server: `docker-compose.gpu.yml` (Ollama + ComfyUI containers, no published model ports, frontend on 127.0.0.1) + `.env.example` |
+| `docker/comfyui/Dockerfile` | ComfyUI image for the GPU server (non-root, checkpoints mounted) |
+| `docs/GPU_SERVER_HOSTING.md` | hosting guide: server choice, NVIDIA toolkit, config, start, HTTPS, backups |
 | `docs/LOCAL_AI_SETUP.md` | install the local models (Ollama, ComfyUI + SDXL-Lightning), GPU guide, Docker, hosting, troubleshooting |
 
 ## Commands (from repository root)
@@ -39,4 +42,4 @@ Build context is the **repository root** (see `/.dockerignore`).
 * Production deploys only through the `prod` branch pipeline with manual approval.
   Never deploy to prod by hand without the owner's explicit approval.
 * Validate compose changes with `docker compose ... config --quiet` for all three
-  environment overrides; run `bash -n` on changed shell scripts.
+  environment overrides and the GPU overlay (`--env-file environments/gpu/.env.example`); run `bash -n` on changed shell scripts.

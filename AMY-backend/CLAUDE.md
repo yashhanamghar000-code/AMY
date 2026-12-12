@@ -66,6 +66,7 @@ await ai.generate_image(prompt=..., output_path=path,
   (executor `_run_intelligence`); competitor pages only via `fetch_html` (SSRF-guarded).
 * Brands: `tenancy.current_brand_id()`; `get_company_profile()` is brand-merged (`raw=True` for editing).
   Public approval links: `services/approval_link_service` (hashed secret, conditional claim).
+* Other networks: `services/adapt_service` (rule based); resized posters via `image_service.poster_copy_png` (not stored).
 * Standup: `services/standup_service.build` (pure). Voice: `integrations/voice/stt.py` (faster-whisper optional,
   `VOICE_STT*`); `/voice/transcribe` never logs or stores audio/text.
 * Analytics: `services/analytics_service` uses only recorded `post.metrics` (no LinkedIn analytics API).

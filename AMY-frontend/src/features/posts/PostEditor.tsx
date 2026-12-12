@@ -21,6 +21,7 @@ import { formatDateTime, toLocalInputValue } from "../../utils/time";
 import { waitForTask } from "../../utils/waitForTask";
 import { STATUS_TONE, statusLabel } from "./PostsPage";
 import { PostResults } from "./PostResults";
+import { OtherNetworks } from "./OtherNetworks";
 import { ClientApprovalPanel, CommentsPanel } from "./ReviewPanels";
 import { WritingTools, type DraftPatch } from "./WritingTools";
 
@@ -256,6 +257,7 @@ export function PostEditor({
         <PostResults post={post} onSaved={() => void onChanged()} />
       )}
       {can("approve_posts") && <ClientApprovalPanel post={post} onChanged={() => void onChanged()} />}
+      <OtherNetworks post={post} />
       <CommentsPanel postId={post.id} />
     </div>
   );

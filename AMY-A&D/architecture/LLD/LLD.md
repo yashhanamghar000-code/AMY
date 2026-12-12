@@ -310,6 +310,20 @@ memory for `manage_models` (admin); never URLs or paths.
   message); `Celebration` reacts only to a new `postSignal` with `ok` (real
   `post.published`), skips the pieces for reduced motion.
 
+#### Platform (Group I)
+
+* **Other networks**: `services/adapt_service.adapt(post, profile)` is pure and rule
+  based (no AI): Instagram 2,200 chars, ≤ 5 hashtags, links → "link in bio";
+  X 280 with links weighted 23, split into a numbered thread by sentence/word;
+  Facebook ≤ 3 hashtags. The poster endpoint binds the **post's** brand (a download
+  link cannot send `X-AMY-Brand`) and renders with `image_service.poster_copy_png`
+  (same background and copy, another ratio, returned as bytes, never stored).
+* **Mobile approve**: ≤ 900 px the post opens below the list and the page scrolls to
+  it ("← All posts" returns); ≤ 640 px the action row is sticky and one line high.
+* **GPU hosting**: `AMY-Deployment/environments/gpu/docker-compose.gpu.yml` adds
+  `ollama`, `ollama-pull`, `comfyui-models`, `comfyui` (no published ports) and
+  points backend/worker at them; frontend bound to 127.0.0.1 behind a TLS proxy.
+
 Error codes returned to clients: `AI_NOT_CONFIGURED` (503), `AI_TIMEOUT` (504),
 `AI_RATE_LIMITED` (429), `AI_BAD_RESPONSE` (502), `AI_PROVIDER_ERROR` (502).
 Messages never contain the vendor name, prompts or keys (unit-tested).

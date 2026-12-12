@@ -219,6 +219,9 @@ URLs at those containers. This is not part of the default stack.
 
 ## 8. Hosting on a server
 
+Step by step (compose file with the models in containers, HTTPS, backups):
+[GPU_SERVER_HOSTING.md](GPU_SERVER_HOSTING.md).
+
 For a hosted AMY, run Ollama and ComfyUI on a GPU server (12–24 GB VRAM lets
 both stay loaded: set `GPU_SEQUENTIAL_LOADING=false`) in the same private
 network as the AMY backend and worker. **Never expose Ollama or ComfyUI to the
