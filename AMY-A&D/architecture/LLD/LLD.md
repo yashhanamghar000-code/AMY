@@ -238,6 +238,26 @@ memory for `manage_models` (admin); never URLs or paths.
   changes, scheduled publish failure, plan ready, recurring failure. E-mail
   (`NOTIFICATION_EMAILS`, needs SMTP) only to approvers, title + link, no post text.
 
+#### Research & intelligence (Group E)
+
+* **Source quality** (`app/research/quality.py`): rule-based score 0–100 per source
+  (publication date, how much page text was read, https, official/academic domain,
+  competitor's own site, demo data capped at 30) → `quality {score, label, reasons}`.
+  Added by the research agent and when a stored report is read. No model involved.
+* **Research library**: research records gain `saved` / `title`; `GET /research`
+  lists summaries (count of posts with `research_id`); `POST /content/generate
+  {research_id}` reuses the stored report (the content agent links the post).
+* **Trend radar** (`TREND_SCAN`, also recurring and chat): `intelligence_service.scan_trends`
+  runs up to 3 searches (industry news + 2 pillars), dedupes, scores, keeps 12;
+  ideas (strict JSON) must point to a found item, otherwise dropped. Stored as
+  `trend_scan` records; `trend.ready` notification.
+* **Competitor watch** (`COMPETITOR_WATCH`): `watch` records (max 10, public URL via
+  `ensure_public_url`). A check fetches the page (`fetch_html`, SSRF-guarded),
+  extracts same-site headline links and compares them with the saved snapshot:
+  the first check is a baseline, later checks report only new links. The summary
+  uses only those headlines. Stored as `competitor_report`; `competitors.ready`.
+  Mock mode uses example.com demo links (one new per check).
+
 Error codes returned to clients: `AI_NOT_CONFIGURED` (503), `AI_TIMEOUT` (504),
 `AI_RATE_LIMITED` (429), `AI_BAD_RESPONSE` (502), `AI_PROVIDER_ERROR` (502).
 Messages never contain the vendor name, prompts or keys (unit-tested).

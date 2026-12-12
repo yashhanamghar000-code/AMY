@@ -87,6 +87,19 @@ class CommandRouter:
         r"\b(calendar )?autopilot\b",
     ]
 
+    TREND_SCAN_PATTERNS = [
+        r"\btrend radar\b",
+        r"\bnews radar\b",
+        r"\bscan (the |today'?s )?news\b",
+        r"\bpost ideas from (the |today'?s )?news\b",
+    ]
+
+    COMPETITOR_WATCH_PATTERNS = [
+        r"\bcompetitor watch\b",
+        r"\bcheck (the |our )?competitors'? (sites|websites|blogs|pages)\b",
+        r"\bwhat (are|did) (our )?competitors (post|publish)",
+    ]
+
     # A command that *starts* by asking for new content is a content
     # request even if its topic mentions publishing or scheduling
     # (e.g. "write a post about scheduling tools").
@@ -114,6 +127,12 @@ class CommandRouter:
 
         if any(re.search(pattern, normalized) for pattern in self.PLAN_PATTERNS):
             return "CONTENT_PLAN"
+
+        if any(re.search(pattern, normalized) for pattern in self.TREND_SCAN_PATTERNS):
+            return "TREND_SCAN"
+
+        if any(re.search(pattern, normalized) for pattern in self.COMPETITOR_WATCH_PATTERNS):
+            return "COMPETITOR_WATCH"
 
         if any(
             re.search(pattern, normalized) for pattern in self.CAMPAIGN_PATTERNS

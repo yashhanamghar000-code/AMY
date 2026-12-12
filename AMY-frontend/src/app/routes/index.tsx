@@ -8,6 +8,7 @@ import { CreatePage } from "../../features/create/CreatePage";
 import { CreateWorkspacePage } from "../../features/onboarding/CreateWorkspacePage";
 import { PlaygroundPage } from "../../features/playground/PlaygroundPage";
 import { PostsPage } from "../../features/posts/PostsPage";
+import { ResearchPage } from "../../features/research/ResearchPage";
 import { SettingsPage } from "../../features/settings/SettingsPage";
 import { matchPath } from "../router";
 
@@ -30,6 +31,7 @@ export const routes: readonly AppRoute[] = [
   { path: "/create", title: "Create", render: () => <CreatePage /> },
   { path: "/posts", title: "Posts", render: () => <PostsPage /> },
   { path: "/calendar", title: "Calendar", render: () => <CalendarPage /> },
+  { path: "/research", title: "Research", render: () => <ResearchPage /> },
   { path: "/settings", title: "Settings", render: () => <SettingsPage /> },
   { path: "/settings/:tab", title: "Settings", render: (p) => <SettingsPage tab={p.tab} /> },
   { path: "/workspaces/new", title: "Add company", render: () => <CreateWorkspacePage /> },

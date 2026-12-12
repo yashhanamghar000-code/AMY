@@ -62,6 +62,8 @@ await ai.generate_image(prompt=..., output_path=path,
   OpenAI/Gemini were removed (ADR-012) — don't re-add paid providers or fallbacks.
 * GPU work runs under `get_gpu_manager().use("text"|"image")` (one job per process,
   the other model unloaded first). Workflows: `ai/providers/comfyui/workflows/*.json`.
+* Source quality: `research/quality.annotate`; trend radar / competitor watch: `services/intelligence_service`
+  (executor `_run_intelligence`); competitor pages only via `fetch_html` (SSRF-guarded).
 * Research: `app/research` (`get_research_engine().research(...)`); outbound URLs
   must pass `safety.ensure_public_url`; cite only sources in the bundle (`filter_cited_sources`).
 * Posters: `services/image_service.create_poster` / `rerender_poster`,

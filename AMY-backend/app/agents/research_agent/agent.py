@@ -14,6 +14,7 @@ from app.integrations.search.factory import (
     get_search_provider,
 )
 from app.repositories import get_store
+from app.research.quality import annotate as annotate_quality
 from app.research.research_engine import filter_cited_sources, get_research_engine
 
 logger = logging.getLogger(__name__)
@@ -362,14 +363,18 @@ Do not fabricate:
                 time.time_ns()
             )
 
+            evidence = _evidence(bundle, topic)
+            result_data = result.model_dump()
+            result_data["sources"] = annotate_quality(result_data.get("sources") or [], evidence)
+
             stored_research = {
                 "id": research_id,
                 "task_id": task_id,
                 "topic": topic,
-                "result": result.model_dump(),
+                "result": result_data,
                 # Verbatim text of the pages that were read: numbers for
                 # charts are only ever taken from here (never from the model).
-                "evidence": _evidence(bundle, topic),
+                "evidence": evidence,
                 "created_at": time.time(),
                 "duration_ms": duration_ms,
             }
@@ -395,7 +400,7 @@ Do not fabricate:
 
                 "research_id": research_id,
 
-                "result": result.model_dump(),
+                "result": result_data,
             }
 
         except Exception:

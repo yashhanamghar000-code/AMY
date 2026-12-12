@@ -26,6 +26,8 @@ Tone = Literal["professional", "friendly", "bold", "storytelling"]
 class GenerateRequest(BaseModel):
     topic: str = Field(default="", max_length=1000)
     tone: Tone | None = None
+    # Write from a saved research report (research library).
+    research_id: str | None = Field(default=None, max_length=64)
 
 
 class ToneRequest(BaseModel):
@@ -226,6 +228,12 @@ async def get_content(post_id: str, ctx: WorkspaceContext = Depends(require("rea
 @router.post("/generate", dependencies=[Depends(limit_commands)])
 async def generate_content(payload: GenerateRequest, ctx: WorkspaceContext = Depends(require("run_agents"))):
     topic = payload.topic.strip()
+    research = None
+    if payload.research_id:
+        research = await get_store().get_research(payload.research_id)
+        if research is None:
+            raise not_found("Research report")
+        topic = topic or str(research.get("topic") or "")
     if not topic:
         raise bad_request("Topic is required.", "TOPIC_REQUIRED")
     await usage_service.consume(ctx.workspace_id, usage_service.AI_RUNS)
@@ -233,7 +241,11 @@ async def generate_content(payload: GenerateRequest, ctx: WorkspaceContext = Dep
         command=f"Create a LinkedIn post about {topic}",
         task_type="CONTENT_GENERATION",
         agent="content",
-        input={"topic": topic, **({"tone": payload.tone} if payload.tone else {})},
+        input={
+            "topic": topic,
+            **({"tone": payload.tone} if payload.tone else {}),
+            **({"research_id": research["id"]} if research else {}),
+        },
     )
     await task_manager.start(task)
     return {"success": True, "data": {"task_id": task["id"], "status": "QUEUED"}}

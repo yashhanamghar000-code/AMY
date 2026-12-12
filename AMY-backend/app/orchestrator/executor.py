@@ -7,6 +7,7 @@ workspace context already bound.
 import asyncio
 import logging
 import re
+import time
 from typing import Any
 
 from app import events
@@ -27,6 +28,9 @@ PLANS: dict[str, list[str]] = {
     "CAMPAIGN": ["research", "content", "creative"],
     # several posts (+ posters) for planned dates; run by _run_content_plan
     "CONTENT_PLAN": ["content", "creative"],
+    # run by _run_intelligence (research / competitor modules)
+    "TREND_SCAN": ["research"],
+    "COMPETITOR_WATCH": ["competitor"],
     "LINKEDIN_PUBLISH": [],
     "LINKEDIN_SCHEDULE": [],
 }
@@ -40,6 +44,8 @@ AI_INTENTS = {
     "CREATIVE_GENERATION",
     "CAMPAIGN",
     "CONTENT_PLAN",
+    "TREND_SCAN",
+    "COMPETITOR_WATCH",
 }
 
 _WEEKS_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
@@ -231,6 +237,9 @@ class TaskExecutor:
             if intent == "CONTENT_PLAN":
                 await self._run_content_plan(task_id, task, command)
                 return
+            if intent in ("TREND_SCAN", "COMPETITOR_WATCH"):
+                await self._run_intelligence(task_id, intent)
+                return
             for index, agent_name in enumerate(plan):
                 await store.update_task_if(
                     task_id, {"RUNNING"}, progress=min(90, 10 + index * 25)
@@ -336,6 +345,55 @@ class TaskExecutor:
                      "and schedule each post.",
                 link="/calendar", audience="approvers", email=True,
             )
+        await events.publish({"type": "task.completed", "task_id": task_id, "progress": 100})
+
+
+    async def _run_intelligence(self, task_id: str, intent: str) -> None:
+        """Trend radar or competitor watch (no extra agent: work done by the research modules)."""
+
+        from app.services import intelligence_service, notification_service
+
+        store = get_store()
+        agent = "research" if intent == "TREND_SCAN" else "competitor"
+        await events.publish({"type": "agent.started", "task_id": task_id, "agent": agent})
+        profile = await store.get_company_profile()
+        if intent == "TREND_SCAN":
+            await events.publish({"type": "agent.progress", "task_id": task_id, "agent": agent,
+                                  "progress": 20, "message": "Scanning today's news"})
+            scan = await store.add_trend_scan(await intelligence_service.scan_trends(profile))
+            result = {"intent": intent, "trend_scan_id": scan["id"], "items": len(scan["items"]),
+                      "ideas": len(scan["ideas"]), "agents": {}}
+            title = f"Trend radar: {len(scan['ideas'])} post ideas from today's news"
+            note = ("trend.ready", title, "/research")
+        else:
+            watches = await store.list_watches()
+            if not watches:
+                raise ValueError("Add a competitor page to watch first (Research → Competitor watch).")
+            results = []
+            for index, watch in enumerate(watches):
+                await events.publish({"type": "agent.progress", "task_id": task_id, "agent": agent,
+                                      "progress": 10 + int(70 * index / len(watches)),
+                                      "message": f"Checking {watch.get('name') or 'a competitor'}"})
+                checked = await intelligence_service.check_watch(watch)
+                await store.update_watch(
+                    watch["id"], snapshot=checked.pop("snapshot"), last_checked_at=time.time(),
+                    checks=int(watch.get("checks") or 0) + 1, last_error=checked["error"] or None,
+                )
+                results.append(checked)
+            summary = await intelligence_service.summarize_report(profile, results)
+            report = await store.add_competitor_report(
+                {"summary": summary, "watches": results, "created_at": time.time()}
+            )
+            new_count = sum(len(r["new_items"]) for r in results)
+            result = {"intent": intent, "report_id": report["id"], "new_items": new_count, "agents": {}}
+            note = ("competitors.ready", f"Competitor watch: {new_count} new post(s)", "/research")
+        await events.publish({"type": "agent.completed", "task_id": task_id, "agent": agent, "progress": 100})
+        done = await store.update_task_if(
+            task_id, {"RUNNING"}, status="COMPLETED", progress=100, result=result
+        )
+        if done is None:
+            return
+        await notification_service.notify(note[0], note[1], link=note[2])
         await events.publish({"type": "task.completed", "task_id": task_id, "progress": 100})
 
 

@@ -35,6 +35,8 @@ export const INTENT_TO_AGENT: Partial<Record<Intent, AgentId>> = {
   CREATIVE_GENERATION: "creative",
   LINKEDIN_PUBLISH: "linkedin",
   LINKEDIN_SCHEDULE: "linkedin",
+  TREND_SCAN: "research",
+  COMPETITOR_WATCH: "competitor",
 };
 
 export const QUICK_COMMANDS: readonly { label: string; command: string }[] = [

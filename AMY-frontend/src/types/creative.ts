@@ -137,6 +137,14 @@ export interface ResearchSource {
   published_at?: string | null;
   source_type?: string;
   summary?: string;
+  /** Source quality score, added by the backend. */
+  quality?: SourceQuality | null;
+}
+
+export interface SourceQuality {
+  score: number;
+  label: "high" | "medium" | "low";
+  reasons: string[];
 }
 
 export interface ResearchSummary {

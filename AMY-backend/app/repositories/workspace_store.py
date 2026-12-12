@@ -32,6 +32,9 @@ PUBLISH_ATTEMPT = "publish_attempt"
 ANALYTICS = "analytics"
 NOTIFICATION = "notification"
 RECURRING = "recurring"
+WATCH = "watch"
+COMPETITOR_REPORT = "competitor_report"
+TREND_SCAN = "trend_scan"
 
 # Kinds whose ``due_at`` column mirrors a field of the document (used by the scheduler).
 DUE_FIELDS = {SCHEDULED_POST: "scheduled_at", RECURRING: "next_run_at"}
@@ -236,6 +239,38 @@ class WorkspaceStore:
 
     async def list_research(self, limit: int = DEFAULT_LIST_LIMIT) -> list[dict[str, Any]]:
         return await self._list(RESEARCH, limit=limit)
+
+    async def update_research(self, research_id: str, **updates: Any) -> dict[str, Any] | None:
+        return await self._update(RESEARCH, research_id, updates)
+
+    async def delete_research(self, research_id: str) -> bool:
+        return await self._delete(RESEARCH, research_id)
+
+    # Competitor watch / trend radar ------------------------------------
+
+    async def add_watch(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(WATCH, item)
+
+    async def list_watches(self, limit: int = 50) -> list[dict[str, Any]]:
+        return await self._list(WATCH, limit=limit)
+
+    async def update_watch(self, watch_id: str, **updates: Any) -> dict[str, Any] | None:
+        return await self._update(WATCH, watch_id, updates)
+
+    async def delete_watch(self, watch_id: str) -> bool:
+        return await self._delete(WATCH, watch_id)
+
+    async def add_competitor_report(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(COMPETITOR_REPORT, item)
+
+    async def list_competitor_reports(self, limit: int = 20) -> list[dict[str, Any]]:
+        return await self._list(COMPETITOR_REPORT, limit=limit, newest_first=True)
+
+    async def add_trend_scan(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(TREND_SCAN, item)
+
+    async def list_trend_scans(self, limit: int = 20) -> list[dict[str, Any]]:
+        return await self._list(TREND_SCAN, limit=limit, newest_first=True)
 
     async def add_competitor(self, item: dict[str, Any]) -> dict[str, Any]:
         return await self._add(COMPETITOR, item)

@@ -26,6 +26,8 @@ export type Intent =
   | "LINKEDIN_SCHEDULE"
   | "CAMPAIGN"
   | "CONTENT_PLAN"
+  | "TREND_SCAN"
+  | "COMPETITOR_WATCH"
   | "GENERAL";
 
 export interface Task {

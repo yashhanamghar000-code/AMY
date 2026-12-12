@@ -149,7 +149,12 @@ export function commandCenterReducer(
       const campaign = state.activeIntent === "CAMPAIGN";
       const plan = state.activeIntent === "CONTENT_PLAN";
       const poster = ok && action.poster ? action.poster : undefined;
-      const text = ok && plan
+      const intel = state.activeIntent === "TREND_SCAN" || state.activeIntent === "COMPETITOR_WATCH";
+      const text = ok && intel
+        ? state.activeIntent === "TREND_SCAN"
+          ? "The trend radar is ready: news items and post ideas are on the Research page."
+          : "The competitor watch report is ready on the Research page."
+        : ok && plan
         ? "Your content plan is ready. The posts wait for approval in Calendar; nothing is published until you approve and schedule them."
         : ok
         ? campaign

@@ -15,6 +15,9 @@ class ResearchSource(BaseModel):
 
     summary: str
 
+    # Rule-based score + reasons (app.research.quality), added after the model call.
+    quality: dict | None = None
+
 
 class ResearchResult(BaseModel):
 

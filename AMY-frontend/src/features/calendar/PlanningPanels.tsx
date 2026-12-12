@@ -13,7 +13,15 @@ import {
   startAutopilot,
   updateRecurring,
 } from "../../services/api/planning";
-import type { BestTimes, Frequency, PillarsResult, PlannedEntry, PlannedPost, RecurringRule } from "../../types/planning";
+import type {
+  BestTimes,
+  Frequency,
+  PillarsResult,
+  PlannedEntry,
+  PlannedPost,
+  RecurringAction,
+  RecurringRule,
+} from "../../types/planning";
 import { formatDateTime } from "../../utils/time";
 import { waitForTask } from "../../utils/waitForTask";
 
@@ -269,7 +277,7 @@ function describe(rule: RecurringRule): string {
 /** Recurring tasks: a research/post command or a weekly content plan. Never publishes. */
 export function RecurringPanel({ canRun }: { canRun: boolean }) {
   const [rules, setRules] = useState<RecurringRule[] | null>(null);
-  const [action, setAction] = useState<"command" | "content_plan">("command");
+  const [action, setAction] = useState<RecurringAction>("command");
   const [command, setCommand] = useState("");
   const [frequency, setFrequency] = useState<Frequency>("weekly");
   const [weekday, setWeekday] = useState(0);
@@ -378,9 +386,11 @@ export function RecurringPanel({ canRun }: { canRun: boolean }) {
         <div className="recurring-form">
           <label className="field">
             <span className="field-label">What</span>
-            <select value={action} onChange={(e) => setAction(e.target.value as "command" | "content_plan")} disabled={busy}>
+            <select value={action} onChange={(e) => setAction(e.target.value as RecurringAction)} disabled={busy}>
               <option value="command">A command (research, post, keywords…)</option>
               <option value="content_plan">Plan next week's posts</option>
+              <option value="trend_scan">Trend radar (news + post ideas)</option>
+              <option value="competitor_watch">Competitor watch (Research page)</option>
             </select>
           </label>
           {action === "command" ? (
@@ -392,9 +402,9 @@ export function RecurringPanel({ canRun }: { canRun: boolean }) {
               maxLength={500}
               disabled={busy}
             />
-          ) : (
+          ) : action === "content_plan" ? (
             <WeekdayPicker label="Post on" value={planDays} onChange={setPlanDays} max={5} disabled={busy} />
-          )}
+          ) : null}
           <div className="form-row">
             <label className="field">
               <span className="field-label">Repeat</span>
@@ -434,7 +444,7 @@ export function RecurringPanel({ canRun }: { canRun: boolean }) {
               className="btn btn-primary"
               type="button"
               onClick={() => void create()}
-              disabled={busy || (action === "command" ? command.trim().length < 3 : planDays.length === 0)}
+              disabled={busy || (action === "command" ? command.trim().length < 3 : action === "content_plan" && planDays.length === 0)}
             >
               Add recurring task
             </button>

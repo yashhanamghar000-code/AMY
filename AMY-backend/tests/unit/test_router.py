@@ -72,3 +72,13 @@ def test_campaign_commands():
     assert router.classify("Research green steel and write a post") == "CAMPAIGN"
     assert router.classify("Make a LinkedIn post with an image about hiring") == "CAMPAIGN"
     assert router.classify("Create a poster for the post") == "CREATIVE_GENERATION"
+
+
+def test_intelligence_commands():
+    router = CommandRouter()
+    assert router.classify("Run the trend radar") == "TREND_SCAN"
+    assert router.classify("Give me post ideas from the news") == "TREND_SCAN"
+    assert router.classify("Check competitors' blogs for new posts") == "COMPETITOR_WATCH"
+    assert router.classify("Run the competitor watch") == "COMPETITOR_WATCH"
+    assert router.classify("Find what our competitors are posting") == "COMPETITOR_RESEARCH"
+    assert router.classify("Research news about retail AI") == "RESEARCH"

@@ -56,7 +56,7 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | GET | `/tasks`, `/tasks/{id}` · POST `/tasks/{id}/cancel` | tasks of the workspace | read / run_agents |
 | GET | `/research`, `/competitors`, `/keywords`, `/memory` | stored agent results | read |
 | GET | `/content?status=`, `/content/{id}` | posts | read |
-| POST | `/content/generate` | `{topic}` → content task | run_agents |
+| POST | `/content/generate` | `{topic}` or `{research_id}` (reuse a saved report; topic defaults to its topic) → content task | run_agents |
 | PATCH/DELETE | `/content/{id}` | edit (back to DRAFT) / delete | edit_posts |
 | POST | `/content/{id}/review` | DRAFT → REVIEW | edit_posts |
 | POST | `/content/{id}/approve`, `/content/{id}/reject` | approve / request changes (→ DRAFT with note) | approve_posts |
@@ -86,7 +86,10 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | GET | `/calendar/pillars` | posts per content pillar (recent 40) + next pillars in the rotation | read |
 | GET | `/calendar/best-times?timezone=` | `basis: your_data` (≥ 5 published posts with recorded results) or `general` with a labelled note; posting history | read |
 | POST | `/content/{id}/metrics` `{reactions, comments, reposts, impressions?}` | results typed in for a PUBLISHED post | edit_posts |
-| GET/POST | `/recurring` · PATCH/DELETE `/recurring/{id}` · POST `/recurring/{id}/run` | recurring command or weekly plan (daily/weekly/monthly, time zone); publish/schedule commands refused | read / run_agents |
+| GET/POST | `/recurring` · PATCH/DELETE `/recurring/{id}` · POST `/recurring/{id}/run` | recurring command, weekly plan, trend radar or competitor watch (daily/weekly/monthly, time zone); publish/schedule commands refused | read / run_agents |
+| GET | `/research?q=&saved=` · GET/PATCH/DELETE `/research/{id}` | research library: summaries (sources, high-quality sources, posts using it); detail with source `quality` {score, label, reasons}; PATCH `{saved, title}` | read / edit_posts |
+| POST/GET | `/research/trends` | trend radar task (`TREND_SCAN`: news for industry + pillars, post ideas tied to a found article) / last 10 scans | run_agents / read |
+| GET/POST | `/competitors/watch` · DELETE `/competitors/watch/{id}` · POST `/competitors/watch/check` · GET `/competitors/reports` | watched public sites (max 10, SSRF-checked); check → `COMPETITOR_WATCH` task; first check is a baseline, later checks report only new headlines | read / run_agents |
 | GET | `/notifications` · POST `/notifications/{id}/read`, `/notifications/read-all` | items visible to the member's role + unread count (per-user read state) | read |
 | GET | `/analytics` | counts per workspace | read |
 | GET | `/metrics` (no prefix) | Prometheus metrics | internal |

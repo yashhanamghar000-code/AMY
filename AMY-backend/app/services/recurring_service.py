@@ -22,7 +22,11 @@ from app.services import notification_service, planning_service, usage_service
 
 logger = logging.getLogger(__name__)
 
-ACTIONS = ("command", "content_plan")
+ACTIONS = ("command", "content_plan", "trend_scan", "competitor_watch")
+FIXED_ACTIONS = {
+    "trend_scan": ("TREND_SCAN", "Trend radar: post ideas from today's news"),
+    "competitor_watch": ("COMPETITOR_WATCH", "Competitor watch: check watched pages"),
+}
 BLOCKED_INTENTS = {"LINKEDIN_PUBLISH", "LINKEDIN_SCHEDULE"}
 MAX_RULES = 20
 
@@ -50,7 +54,10 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         "time": str(data["time"]).strip(),
         "timezone": str(data.get("timezone") or "UTC"),
     }
-    if action == "command":
+    if action in FIXED_ACTIONS:
+        intent, command = FIXED_ACTIONS[action]
+        rule.update(command=command, intent=intent, plan=None)
+    elif action == "command":
         command = " ".join(str(data.get("command") or "").split())[:500]
         if len(command) < 3:
             raise ValueError("Write the command AMY should run, e.g. \"research retail AI trends\".")

@@ -94,6 +94,8 @@ export const INTENT_LABEL: Record<string, string> = {
   LINKEDIN_SCHEDULE: "Schedule",
   CAMPAIGN: "Research, post & poster",
   CONTENT_PLAN: "Plan posts",
+  TREND_SCAN: "Trend radar",
+  COMPETITOR_WATCH: "Competitor watch",
   GENERAL: "General request",
 };
 

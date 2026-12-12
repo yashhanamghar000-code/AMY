@@ -44,6 +44,8 @@ npm run build       # typecheck + vite build → dist/
   `renderPoster` (no new image), files via `assetUrl(id, format, download)`.
   Templates/backgrounds/charts/picture edits live in `PosterStudio.tsx`; chart numbers from research
   only via `getResearchFigures` (found word for word), never invented.
+* Research (`features/research/ResearchPage.tsx`): library, trend radar, competitor watch;
+  `SourceList`/`QualityBadge` show the backend's source quality (never computed in the UI).
 * Calendar (`features/calendar/PlanningPanels.tsx`): autopilot, planned posts, recurring tasks,
   pillars, "When to post" (show the `basis` label: general guidance vs. your results; never invent
   numbers). Notifications bell (`app/layouts/NotificationsBell.tsx`) reloads on `notification.created`.

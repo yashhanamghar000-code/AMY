@@ -67,9 +67,11 @@ export interface PostMetricsInput {
 
 export type Frequency = "daily" | "weekly" | "monthly";
 
+export type RecurringAction = "command" | "content_plan" | "trend_scan" | "competitor_watch";
+
 export interface RecurringInput {
   name?: string;
-  action: "command" | "content_plan";
+  action: RecurringAction;
   command?: string;
   plan?: { weekdays: number[]; time: string; with_posters: boolean; background: "brand" | "ai" };
   frequency: Frequency;

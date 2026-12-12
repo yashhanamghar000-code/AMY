@@ -22,7 +22,7 @@ class PlanSettings(BaseModel):
 
 class RecurringRequest(BaseModel):
     name: str = Field("", max_length=80)
-    action: Literal["command", "content_plan"] = "command"
+    action: Literal["command", "content_plan", "trend_scan", "competitor_watch"] = "command"
     command: str = Field("", max_length=500)
     plan: PlanSettings | None = None
     frequency: Literal["daily", "weekly", "monthly"] = "weekly"

@@ -30,6 +30,7 @@ import type {
 import { waitForTask } from "../../utils/waitForTask";
 import { applyEvent, overallPercent, startProgress, type CampaignProgress } from "./campaignProgress";
 import { readCampaignResult } from "./campaignResult";
+import { SourceList } from "../research/ResearchPage";
 import { ModelStatusCard } from "./ModelStatusCard";
 import { BackgroundPicker, ChartEditor, PictureEdit, TemplateGallery } from "./PosterStudio";
 
@@ -644,20 +645,7 @@ export function CreatePage() {
               {sources.length === 0 ? (
                 <p className="muted">No web sources were found; the post is based on your company profile only.</p>
               ) : (
-                <ol className="sources">
-                  {sources.map((source) => (
-                    <li key={source.url}>
-                      <a href={source.url} target="_blank" rel="noopener noreferrer">
-                        {source.title || source.domain}
-                      </a>
-                      <span className="muted small">
-                        {" "}
-                        · {source.domain}
-                        {source.published_at ? ` · ${source.published_at.slice(0, 10)}` : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                <SourceList sources={sources} />
               )}
             </div>
           )}
