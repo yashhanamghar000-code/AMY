@@ -81,6 +81,13 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | GET | `/linkedin/oauth/callback` | LinkedIn redirect (signed state) | — |
 | POST | `/linkedin/publish/{post_id}` | publish an APPROVED post | publish_posts |
 | GET | `/calendar` · POST `/calendar/schedule`, `/calendar/{id}/cancel` | scheduling | read / publish_posts |
+| POST | `/calendar/autopilot` `{weeks 1-8, weekdays[], time, timezone, with_posters, background: brand\|ai, tone?}` | `CONTENT_PLAN` task: drafts (+ posters) for planned dates → REVIEW; charges one AI run per post; never schedules/publishes | run_agents |
+| GET | `/calendar/planned` | planned, not yet published posts (title, status, pillar, planned_at) | read |
+| GET | `/calendar/pillars` | posts per content pillar (recent 40) + next pillars in the rotation | read |
+| GET | `/calendar/best-times?timezone=` | `basis: your_data` (≥ 5 published posts with recorded results) or `general` with a labelled note; posting history | read |
+| POST | `/content/{id}/metrics` `{reactions, comments, reposts, impressions?}` | results typed in for a PUBLISHED post | edit_posts |
+| GET/POST | `/recurring` · PATCH/DELETE `/recurring/{id}` · POST `/recurring/{id}/run` | recurring command or weekly plan (daily/weekly/monthly, time zone); publish/schedule commands refused | read / run_agents |
+| GET | `/notifications` · POST `/notifications/{id}/read`, `/notifications/read-all` | items visible to the member's role + unread count (per-user read state) | read |
 | GET | `/analytics` | counts per workspace | read |
 | GET | `/metrics` (no prefix) | Prometheus metrics | internal |
 | WS | `/ws?workspace=<id>` | events of that workspace only; session + membership required | read |

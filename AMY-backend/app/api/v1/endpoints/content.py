@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.core.exceptions import bad_request, not_found
 from app.orchestrator.task_manager import TaskManager
 from app.repositories import get_store
-from app.services import audit_service, usage_service, writing_service
+from app.services import audit_service, planning_service, usage_service, writing_service
 from app.services.approval_service import approval_service
 from app.services.image_service import create_carousel
 
@@ -251,6 +251,32 @@ async def delete_post(post_id: str, ctx: WorkspaceContext = Depends(require("edi
     await approval_service.delete(post_id)
     await audit_service.record("post.deleted", target=post_id)
     return {"success": True, "data": {"deleted": post_id}}
+
+
+class MetricsRequest(BaseModel):
+    reactions: int = Field(0, ge=0, le=10_000_000)
+    comments: int = Field(0, ge=0, le=10_000_000)
+    reposts: int = Field(0, ge=0, le=10_000_000)
+    impressions: int | None = Field(None, ge=0, le=1_000_000_000)
+
+
+@router.post("/{post_id}/metrics")
+async def record_metrics(
+    post_id: str, payload: MetricsRequest, ctx: WorkspaceContext = Depends(require("edit_posts"))
+):
+    """Results of a published post, typed in from LinkedIn (used for posting-time guidance)."""
+
+    store = get_store()
+    post = await store.get_post(post_id)
+    if post is None:
+        raise not_found("Post")
+    if post.get("status") != "PUBLISHED":
+        raise bad_request("Results can be recorded for published posts only.", "NOT_PUBLISHED")
+    metrics = planning_service.clean_metrics(payload.model_dump())
+    updated = await store.update_post(post_id, metrics=metrics)
+    await store.add_analytics({"post_id": post_id, "type": "manual_metrics", **metrics})
+    await audit_service.record("post.metrics", target=post_id)
+    return {"success": True, "data": updated}
 
 
 @router.post("/{post_id}/review")

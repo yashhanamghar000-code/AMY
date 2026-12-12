@@ -33,7 +33,7 @@ approval (it drops every table; it also requires `--confirm-destroy-all-data`).
 | `ai/` | **only place for AI vendor code** — see below |
 | `integrations/` | LinkedIn (per-workspace connection), search, voice placeholders |
 | `repositories/` | `get_store()` → `WorkspaceStore` (the only path to agent data) |
-| `services/` | approval, publishing, usage, audit, e-mail, memory |
+| `services/` | approval, publishing, usage, audit, e-mail, memory, planning, recurring tasks, notifications |
 | `scheduler/` | schedule/cancel + `publish_due` (atomic claim) |
 | `storage_backends/` | local / S3 files |
 

@@ -10,9 +10,14 @@ from typing import Any
 
 from app.core.exceptions import bad_request, not_found
 from app.repositories import get_store
+from app.services import notification_service
 
 EDITABLE_FIELDS = ("title", "hook", "body", "cta", "hashtags", "keywords", "visual_concept")
 EDITABLE_STATUSES = {"DRAFT", "REVIEW", "APPROVED"}
+
+
+def _title(post: dict[str, Any]) -> str:
+    return str(post.get("title") or post.get("hook") or "Untitled post")[:100]
 
 
 class ApprovalService:
@@ -30,12 +35,24 @@ class ApprovalService:
         return post
 
     async def submit_for_review(self, post_id: str) -> dict[str, Any]:
-        return await self._transition(
+        before = await self._get(post_id)
+        post = await self._transition(
             post_id, {"DRAFT", "REVIEW"}, "Only drafts can be submitted for review.", status="REVIEW"
         )
+        if before.get("status") != "REVIEW":
+            await notification_service.notify(
+                "post.review",
+                f"Waiting for approval: {_title(post)}",
+                body="A post was sent for approval.",
+                link=f"/posts?post={post_id}",
+                post_id=post_id,
+                audience="approvers",
+                email=True,
+            )
+        return post
 
     async def approve(self, post_id: str, approved_by: str | None = None) -> dict[str, Any]:
-        return await self._transition(
+        post = await self._transition(
             post_id,
             {"DRAFT", "REVIEW"},
             "Only draft or review content can be approved.",
@@ -43,15 +60,25 @@ class ApprovalService:
             approved_by=approved_by,
             rejection_reason=None,
         )
+        await notification_service.notify(
+            "post.approved", f"Approved: {_title(post)}", body="Ready to publish or schedule.",
+            link=f"/posts?post={post_id}", post_id=post_id,
+        )
+        return post
 
     async def reject(self, post_id: str, reason: str = "") -> dict[str, Any]:
-        return await self._transition(
+        post = await self._transition(
             post_id,
             {"DRAFT", "REVIEW", "APPROVED"},
             "Published or scheduled posts cannot be rejected.",
             status="DRAFT",
             rejection_reason=reason.strip()[:500] or None,
         )
+        await notification_service.notify(
+            "post.changes_requested", f"Changes requested: {_title(post)}",
+            body=(post.get("rejection_reason") or "")[:300], link=f"/posts?post={post_id}", post_id=post_id,
+        )
+        return post
 
     async def edit(self, post_id: str, changes: dict[str, Any]) -> dict[str, Any]:
         updates: dict[str, Any] = {}

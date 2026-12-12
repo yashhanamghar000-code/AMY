@@ -142,6 +142,8 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from: str | None = None
     smtp_starttls: bool = True
+    # E-mail approvers when posts wait for approval (needs SMTP above).
+    notification_emails: bool = True
 
     metrics_enabled: bool = True
 

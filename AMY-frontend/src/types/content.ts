@@ -7,6 +7,15 @@ export type PostStatus =
   | "PUBLISHED"
   | "FAILED";
 
+/** Results typed in from LinkedIn for a published post. */
+export interface PostMetrics {
+  reactions: number;
+  comments: number;
+  reposts: number;
+  impressions?: number;
+  recorded_at?: number;
+}
+
 export interface Post {
   id: string;
   task_id?: string;
@@ -28,6 +37,12 @@ export interface Post {
   linkedin_url?: string | null;
   publish_error?: string | null;
   rejection_reason?: string | null;
+  /** Calendar autopilot: content pillar and the date the post was planned for. */
+  pillar?: string | null;
+  planned_at?: string | null;
+  scheduled_at?: string | null;
+  published_at?: number | null;
+  metrics?: PostMetrics | null;
   created_at: number | string;
   updated_at?: number | string;
 }

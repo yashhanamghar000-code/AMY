@@ -46,6 +46,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 | 26 | Research engine (search, page extraction, SSRF guard, only fetched sources cited) | ✅ offline · 🟡 live web | unit tests |
 | 27 | Posters: 4 layouts, 5 LinkedIn ratios, brand colours/logo, PNG/JPG/SVG, re-render | ✅ | unit + integration tests, visual check |
 | 28 | Campaign task, model status API, logo upload; Create page, AI models settings, brand assets UI | ✅ | 139 backend tests, 36 frontend tests, build, Playwright walkthrough (mock) |
+| 32 | Group D planning: calendar autopilot (`CONTENT_PLAN`: posts + optional posters for planned dates, sent to REVIEW, never scheduled or published; also "plan 4 weeks of posts" in chat), content-pillar rotation, posting-time guidance only from results typed in for published posts (otherwise labelled general guidance), recurring tasks (daily/weekly/monthly, claimed once by the scheduler loop, publish/schedule commands refused), in-app notifications + optional approver e-mail | ✅ mock · 🟡 SMTP e-mail and real-model topic ideas not run live | 200 backend tests, 53 frontend tests, build, Playwright (mock) |
 | 31 | Group C visuals: 6 templates (quote, key number, chart, event, hiring, launch) with brand-colour previews, charts/key numbers from figures found word for word in the research pages (own numbers labelled "your data"), photo upload as background (re-encoded, EXIF stripped), instant brand/photo posters without the GPU, "High quality" option (`sdxl_standard` + SDXL base 1.0), "Change the picture" img2img (`sdxl_img2img`, whole picture, no masks) | ✅ mock/fake servers · 🟡 quality model + img2img on the real GPU | 185 backend tests, 48 frontend tests, build, Playwright (mock) |
 | 30 | Group B content: tone on generate + rewrite, 3 variations (short/story/list), 5 hook ideas, rule-based hashtag scores (no reach data), carousel PDF (5–8 branded 4:5 pages), repurpose an article (URL or text → drafts), brand-voice learning from 3–10 posts (proposal, saved only on "Save profile") | ✅ mock · 🟡 real model quality + live article fetch | 159 backend tests, 43 frontend tests, build, Playwright (mock) |
 | 29 | Group A polish: bad-image guard (noise/black/blank → retry once, then clear error), campaign chat steps + poster preview, one-scene image briefs + 4 new styles + text stripped from briefs, "Edit poster" from Posts/chat (`GET /assets/{id}`), live "step x of y" image progress (ComfyUI websocket, best effort) | ✅ mock/fake servers · 🟡 websocket progress + new prompts on real GPU | 152 backend tests, 38 frontend tests, build, Playwright (mock) |
@@ -105,3 +106,10 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   img2img edit task. Fixed: long words in headlines are no longer cut ("foreca…"); the
   font shrinks instead. Backend 185 tests + ruff, frontend typecheck, 48 tests + build,
   Playwright (mock) pass. The quality and img2img workflows are not yet run on the GPU.
+* 2026-12-12 — Group D (planning) implemented: `planning_service`, `recurring_service`,
+  `notification_service`, executor `CONTENT_PLAN` branch, `/calendar/autopilot|planned|pillars|best-times`,
+  `/recurring`, `/notifications`, `/content/{id}/metrics`; Calendar planning panels,
+  notifications bell, post results form. No migration (new record kinds; `due_at` now also
+  mirrors `next_run_at` of recurring rules). No LinkedIn engagement API is used: results are
+  typed in by the team. Backend 200 tests + ruff, frontend typecheck, 53 tests + build,
+  Playwright (mock) pass.

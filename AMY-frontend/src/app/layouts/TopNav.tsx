@@ -4,6 +4,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { MODE_LABEL, intentLabel } from "../../features/playground/agentModel";
 import { useAgentLive } from "../../features/playground/AgentLiveContext";
 import { Link, useRouter } from "../router";
+import { NotificationsBell } from "./NotificationsBell";
 
 const NAV = [
   { to: "/", label: "Playground" },
@@ -71,6 +72,8 @@ export function TopNav() {
       <span className="tn-task" title={task?.command}>
         {task ? task.command || intentLabel(task.intent) : workspace ? "No active task" : ""}
       </span>
+
+      <NotificationsBell />
 
       <div className="tn-profile" ref={menu}>
         <button type="button" className="tn-avatar" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Profile">

@@ -25,6 +25,7 @@ export type Intent =
   | "LINKEDIN_PUBLISH"
   | "LINKEDIN_SCHEDULE"
   | "CAMPAIGN"
+  | "CONTENT_PLAN"
   | "GENERAL";
 
 export interface Task {

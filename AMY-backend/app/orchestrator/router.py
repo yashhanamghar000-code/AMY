@@ -79,6 +79,14 @@ class CommandRouter:
         r"\bschedule .*linkedin\b",
     ]
 
+    # "Plan 4 weeks of posts", "make a content calendar for next month".
+    PLAN_PATTERNS = [
+        r"\bplan\b.*\b(\d+|one|two|three|four|five|six|seven|eight)\s+weeks?\b",
+        r"\bplan\b.*\b(next|this|the coming)\s+(week|month)\b",
+        r"\bcontent (plan|calendar)\b",
+        r"\b(calendar )?autopilot\b",
+    ]
+
     # A command that *starts* by asking for new content is a content
     # request even if its topic mentions publishing or scheduling
     # (e.g. "write a post about scheduling tools").
@@ -103,6 +111,9 @@ class CommandRouter:
 
         if not normalized:
             return "GENERAL"
+
+        if any(re.search(pattern, normalized) for pattern in self.PLAN_PATTERNS):
+            return "CONTENT_PLAN"
 
         if any(
             re.search(pattern, normalized) for pattern in self.CAMPAIGN_PATTERNS

@@ -44,6 +44,9 @@ npm run build       # typecheck + vite build → dist/
   `renderPoster` (no new image), files via `assetUrl(id, format, download)`.
   Templates/backgrounds/charts/picture edits live in `PosterStudio.tsx`; chart numbers from research
   only via `getResearchFigures` (found word for word), never invented.
+* Calendar (`features/calendar/PlanningPanels.tsx`): autopilot, planned posts, recurring tasks,
+  pillars, "When to post" (show the `basis` label: general guidance vs. your results; never invent
+  numbers). Notifications bell (`app/layouts/NotificationsBell.tsx`) reloads on `notification.created`.
 * Handle both backend error shapes through `ApiError` (already done by the client).
 * Use the design tokens (`var(--accent)`, `--surface`, `--radius` …) in `styles/global.css`; no new colours inline.
   Shared classes: `panel card`, `btn btn-primary`, `badge-*`, `field`, `notice`, playground `fp` floating panels.

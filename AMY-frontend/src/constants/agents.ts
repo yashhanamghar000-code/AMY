@@ -23,6 +23,7 @@ export const AGENT_KEYWORDS: Record<AgentId, readonly string[]> = {
 /** Intents that run several agents one after another (no single agent). */
 export const INTENT_PIPELINES: Partial<Record<Intent, { label: string; agents: readonly AgentId[] }>> = {
   CAMPAIGN: { label: "campaign", agents: ["research", "content", "creative"] },
+  CONTENT_PLAN: { label: "content plan", agents: ["content", "creative"] },
 };
 
 /** Backend intent → agent shown in the UI. GENERAL has no agent. */

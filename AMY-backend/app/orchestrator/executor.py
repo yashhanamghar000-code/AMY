@@ -25,6 +25,8 @@ PLANS: dict[str, list[str]] = {
     "CREATIVE_GENERATION": ["creative"],
     # research -> post -> poster, each step feeding the next
     "CAMPAIGN": ["research", "content", "creative"],
+    # several posts (+ posters) for planned dates; run by _run_content_plan
+    "CONTENT_PLAN": ["content", "creative"],
     "LINKEDIN_PUBLISH": [],
     "LINKEDIN_SCHEDULE": [],
 }
@@ -37,7 +39,30 @@ AI_INTENTS = {
     "CONTENT_GENERATION",
     "CREATIVE_GENERATION",
     "CAMPAIGN",
+    "CONTENT_PLAN",
 }
+
+_WEEKS_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+
+
+def plan_input_from_command(command: str) -> dict[str, Any]:
+    """'Plan 4 weeks of posts' -> plan settings (Tue + Thu at 09:00 unless the task says otherwise)."""
+
+    text = command.lower()
+    match = re.search(r"\b(\d+|one|two|three|four|five|six|seven|eight)\s+weeks?\b", text)
+    weeks = 1
+    if match:
+        word = match.group(1)
+        weeks = int(word) if word.isdigit() else _WEEKS_WORDS[word]
+    elif "month" in text:
+        weeks = 4
+    return {
+        "weeks": max(1, min(8, weeks)),
+        "weekdays": [1, 3],
+        "time": "09:00",
+        "with_posters": "poster" in text or "image" in text,
+        "background": "brand",
+    }
 
 POSTER_KEYS = ("aspect_ratio", "layout", "style", "headline", "subtitle", "cta", "negative_prompt", "seed")
 
@@ -203,6 +228,9 @@ class TaskExecutor:
 
         results: dict[str, Any] = {}
         try:
+            if intent == "CONTENT_PLAN":
+                await self._run_content_plan(task_id, task, command)
+                return
             for index, agent_name in enumerate(plan):
                 await store.update_task_if(
                     task_id, {"RUNNING"}, progress=min(90, 10 + index * 25)
@@ -234,6 +262,81 @@ class TaskExecutor:
             message = _public_error(exc)
             await store.update_task_if(task_id, ACTIVE_STATUSES, status="FAILED", error=message)
             await events.publish({"type": "task.failed", "task_id": task_id, "error": message})
+
+
+    async def _run_content_plan(self, task_id: str, task: dict[str, Any], command: str) -> None:
+        """Calendar autopilot: drafts (+ posters) for planned dates, sent for approval.
+
+        Nothing is scheduled or published: approvers review each post first.
+        """
+
+        from app.core.config import get_settings
+        from app.core.tenancy import current_workspace_id
+        from app.services import notification_service, planning_service, usage_service
+
+        store = get_store()
+        given = {**plan_input_from_command(command), **dict(task.get("input") or {})}
+        slots = planning_service.plan_slots(
+            int(given.get("weeks") or 1), list(given.get("weekdays") or [1, 3]),
+            str(given.get("time") or "09:00"), given.get("timezone"),
+        )
+        # The command/endpoint paid for one AI run; the rest of the posts are charged here.
+        extra = len(slots) - int(given.get("prepaid") or 1)
+        if extra > 0:
+            await usage_service.consume(current_workspace_id(), usage_service.AI_RUNS, extra)
+
+        profile = await store.get_company_profile()
+        pillars = planning_service.rotate_pillars(profile, await store.list_posts(), len(slots))
+        topics = await planning_service.plan_topics(profile, pillars, get_settings().mock_mode)
+        planned: list[dict[str, Any]] = []
+        total = len(slots)
+        for index, (when, pillar, topic) in enumerate(zip(slots, pillars, topics)):
+            running = await store.update_task_if(
+                task_id, {"RUNNING"}, progress=min(95, 5 + int(90 * index / total))
+            )
+            if running is None:
+                return  # cancelled
+            await events.publish({
+                "type": "agent.progress", "task_id": task_id, "agent": "content",
+                "progress": int(100 * index / total), "message": f"Writing post {index + 1} of {total}",
+            })
+            content = await self._run_agent(
+                task_id=task_id, agent_name="content",
+                input_data={
+                    "topic": topic, "use_research": False,
+                    **({"tone": given["tone"]} if given.get("tone") else {}),
+                },
+            )
+            post_id = str((content or {}).get("post_id") or "")
+            if not post_id:
+                continue
+            entry = {"post_id": post_id, "pillar": pillar, "topic": topic, "planned_at": when.isoformat()}
+            if given.get("with_posters"):
+                creative = await self._run_agent(
+                    task_id=task_id, agent_name="creative",
+                    input_data={"post_id": post_id, "background": given.get("background") or "brand"},
+                )
+                entry["asset_id"] = ((creative or {}).get("result") or {}).get("asset_id")
+            await store.update_post(
+                post_id, pillar=pillar, planned_at=entry["planned_at"], plan_task_id=task_id
+            )
+            await store.update_post_if(post_id, {"DRAFT"}, status="REVIEW")
+            planned.append(entry)
+
+        done = await store.update_task_if(
+            task_id, {"RUNNING"}, status="COMPLETED", progress=100,
+            result={"intent": "CONTENT_PLAN", "plan": planned, "agents": {}},
+        )
+        if done is None:
+            return
+        if planned:
+            await notification_service.notify(
+                "plan.ready", f"{len(planned)} planned posts are waiting for approval",
+                body="AMY wrote them for the dates in the plan. Nothing is published until you approve "
+                     "and schedule each post.",
+                link="/calendar", audience="approvers", email=True,
+            )
+        await events.publish({"type": "task.completed", "task_id": task_id, "progress": 100})
 
 
 def _public_error(exc: Exception) -> str:

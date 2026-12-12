@@ -20,6 +20,7 @@ import type { Post } from "../../types/content";
 import { formatDateTime, toLocalInputValue } from "../../utils/time";
 import { waitForTask } from "../../utils/waitForTask";
 import { STATUS_TONE, statusLabel } from "./PostsPage";
+import { PostResults } from "./PostResults";
 import { WritingTools, type DraftPatch } from "./WritingTools";
 
 const EDITABLE = new Set(["DRAFT", "REVIEW", "APPROVED"]);
@@ -49,7 +50,12 @@ export function PostEditor({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [scheduleAt, setScheduleAt] = useState(() => toLocalInputValue(new Date(Date.now() + 24 * 3600 * 1000)));
+  // Planned posts (calendar autopilot) default to their planned time when it is still ahead.
+  const [scheduleAt, setScheduleAt] = useState(() => {
+    const planned = post.planned_at ? new Date(post.planned_at) : null;
+    const when = planned && planned.getTime() > Date.now() + 60_000 ? planned : new Date(Date.now() + 24 * 3600 * 1000);
+    return toLocalInputValue(when);
+  });
 
   const editable = EDITABLE.has(post.status) && can("edit_posts");
   const dirty =
@@ -238,6 +244,15 @@ export function PostEditor({
       )}
       {post.status === "APPROVED" && !can("publish_posts") && (
         <p className="muted small">Approved. An admin can publish or schedule it.</p>
+      )}
+      {post.planned_at && post.status !== "PUBLISHED" && (
+        <p className="muted small">
+          Planned for {formatDateTime(post.planned_at)}
+          {post.pillar ? ` · pillar: ${post.pillar}` : ""}. Approve it, then schedule it.
+        </p>
+      )}
+      {post.status === "PUBLISHED" && can("edit_posts") && (
+        <PostResults post={post} onSaved={() => void onChanged()} />
       )}
     </div>
   );

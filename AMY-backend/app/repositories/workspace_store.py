@@ -10,7 +10,7 @@ read another workspace's data through this class.
 import copy
 import time
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 from uuid import uuid4
 
 from sqlalchemy import delete, func, select, update
@@ -30,6 +30,11 @@ ASSET = "asset"
 SCHEDULED_POST = "scheduled_post"
 PUBLISH_ATTEMPT = "publish_attempt"
 ANALYTICS = "analytics"
+NOTIFICATION = "notification"
+RECURRING = "recurring"
+
+# Kinds whose ``due_at`` column mirrors a field of the document (used by the scheduler).
+DUE_FIELDS = {SCHEDULED_POST: "scheduled_at", RECURRING: "next_run_at"}
 
 DEFAULT_LIST_LIMIT = 200
 
@@ -67,7 +72,7 @@ class WorkspaceStore:
                     workspace_id=self.workspace_id,
                     kind=kind,
                     status=doc.get("status"),
-                    due_at=_parse_due(doc.get("scheduled_at")) if kind == SCHEDULED_POST else None,
+                    due_at=_parse_due(doc.get(DUE_FIELDS[kind])) if kind in DUE_FIELDS else None,
                     data=doc,
                 )
             )
@@ -129,8 +134,8 @@ class WorkspaceStore:
             doc = {**record.data, **copy.deepcopy(updates)}
             record.data = doc
             record.status = doc.get("status")
-            if kind == SCHEDULED_POST and "scheduled_at" in updates:
-                record.due_at = _parse_due(doc.get("scheduled_at"))
+            if kind in DUE_FIELDS and DUE_FIELDS[kind] in updates:
+                record.due_at = _parse_due(doc.get(DUE_FIELDS[kind]))
         return doc
 
     async def _delete(self, kind: str, record_id: str) -> bool:
@@ -316,6 +321,37 @@ class WorkspaceStore:
         return await self._list(ANALYTICS, limit=limit)
 
     # ------------------------------------------------------------------
+    # Notifications / recurring tasks
+    # ------------------------------------------------------------------
+
+    async def add_notification(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(NOTIFICATION, item)
+
+    async def get_notification(self, notification_id: str) -> dict[str, Any] | None:
+        return await self._get(NOTIFICATION, notification_id)
+
+    async def update_notification(self, notification_id: str, **updates: Any):
+        return await self._update(NOTIFICATION, notification_id, updates)
+
+    async def list_notifications(self, limit: int = 50) -> list[dict[str, Any]]:
+        return await self._list(NOTIFICATION, limit=limit, newest_first=True)
+
+    async def add_recurring(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(RECURRING, item)
+
+    async def get_recurring(self, recurring_id: str) -> dict[str, Any] | None:
+        return await self._get(RECURRING, recurring_id)
+
+    async def update_recurring(self, recurring_id: str, **updates: Any):
+        return await self._update(RECURRING, recurring_id, updates)
+
+    async def list_recurring(self, limit: int = 100) -> list[dict[str, Any]]:
+        return await self._list(RECURRING, limit=limit)
+
+    async def delete_recurring(self, recurring_id: str) -> bool:
+        return await self._delete(RECURRING, recurring_id)
+
+    # ------------------------------------------------------------------
     # Company profile
     # ------------------------------------------------------------------
 
@@ -378,4 +414,40 @@ async def claim_due_scheduled_posts(now: datetime, limit: int = 20) -> list[tupl
             assert record is not None
             record.data = {**record.data, "status": "PUBLISHING"}
             claimed.append((workspace_id, dict(record.data)))
+    return claimed
+
+
+async def claim_due_recurring(
+    now: datetime, next_run: Callable[[dict[str, Any], datetime], datetime], limit: int = 20
+) -> list[tuple[str, dict]]:
+    """
+    Claim due ACTIVE recurring tasks by moving their ``due_at`` to the next run.
+
+    The conditional UPDATE (same id and same old ``due_at``) lets exactly one
+    worker claim each run. Returns ``(workspace_id, document before the run)``.
+    """
+
+    async with session_scope() as session:
+        candidates = (
+            await session.execute(
+                select(Record.id, Record.workspace_id, Record.due_at, Record.data)
+                .where(Record.kind == RECURRING, Record.status == "ACTIVE", Record.due_at <= now)
+                .order_by(Record.due_at)
+                .limit(limit)
+            )
+        ).all()
+
+    claimed: list[tuple[str, dict]] = []
+    for record_id, workspace_id, due_at, data in candidates:
+        doc = dict(data)
+        following = next_run(doc, now)
+        new_doc = {**doc, "next_run_at": following.isoformat(), "last_run_at": now.isoformat()}
+        async with session_scope() as session:
+            result = await session.execute(
+                update(Record)
+                .where(Record.id == record_id, Record.status == "ACTIVE", Record.due_at == due_at)
+                .values(due_at=following, data=new_doc)
+            )
+            if result.rowcount:
+                claimed.append((workspace_id, doc))
     return claimed

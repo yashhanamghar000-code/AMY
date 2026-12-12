@@ -4,8 +4,11 @@ import { Link } from "../../app/router";
 import { Badge, errorMessage, Loading, Notice } from "../../components/ui/Form";
 import { useAuth } from "../../contexts/AuthContext";
 import { cancelScheduled, listPosts, listScheduled } from "../../services/api/content";
+import { listPlanned } from "../../services/api/planning";
 import type { Post, ScheduledPost } from "../../types/content";
+import type { PlannedPost } from "../../types/planning";
 import { formatDateTime } from "../../utils/time";
+import { AutopilotPanel, BestTimesCard, PillarsCard, PlannedList, RecurringPanel } from "./PlanningPanels";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TONE: Record<string, string> = {
@@ -42,13 +45,18 @@ export function CalendarPage() {
   const { can, workspace } = useAuth();
   const [items, setItems] = useState<ScheduledPost[] | null>(null);
   const [posts, setPosts] = useState<Record<string, Post>>({});
+  const [planned, setPlanned] = useState<PlannedPost[]>([]);
   const [month, setMonth] = useState(() => new Date());
   const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
 
   const load = useCallback(async () => {
     try {
-      const [scheduled, allPosts] = await Promise.all([listScheduled(), listPosts()]);
+      const [scheduled, allPosts, plannedPosts] = await Promise.all([listScheduled(), listPosts(), listPlanned()]);
       setItems(scheduled.filter((item) => item.status !== "CANCELLED"));
+      // Planned posts already scheduled show as scheduled entries instead.
+      setPlanned(plannedPosts.filter((post) => post.status !== "SCHEDULED"));
+      setRefresh((n) => n + 1);
       setPosts(Object.fromEntries(allPosts.map((post) => [post.id, post])));
       setError("");
     } catch (err) {
@@ -68,6 +76,15 @@ export function CalendarPage() {
     }
     return map;
   }, [items]);
+
+  const plannedByDay = useMemo(() => {
+    const map = new Map<string, PlannedPost[]>();
+    for (const post of planned) {
+      const key = dayKey(new Date(post.planned_at));
+      map.set(key, [...(map.get(key) ?? []), post]);
+    }
+    return map;
+  }, [planned]);
 
   const upcoming = (items ?? [])
     .filter((item) => item.status === "SCHEDULED")
@@ -95,7 +112,9 @@ export function CalendarPage() {
     <div className="page">
       <div className="page-header">
         <div>
-          <p className="muted">Approved posts you scheduled. AMY publishes them at the chosen time.</p>
+          <p className="muted">
+            Approved posts you scheduled (AMY publishes them at the chosen time) and planned drafts waiting for approval.
+          </p>
         </div>
       </div>
       {error && <Notice kind="error">{error}</Notice>}
@@ -130,6 +149,16 @@ export function CalendarPage() {
                     {(byDay.get(dayKey(day)) ?? []).map((item) => (
                       <Link key={item.id} to={`/posts?post=${encodeURIComponent(item.post_id)}`} className={`calendar-chip chip-${TONE[item.status] ?? "muted"}`}>
                         {new Date(item.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} {title(item)}
+                      </Link>
+                    ))}
+                    {(plannedByDay.get(dayKey(day)) ?? []).map((post) => (
+                      <Link
+                        key={post.id}
+                        to={`/posts?post=${encodeURIComponent(post.id)}`}
+                        className="calendar-chip chip-planned"
+                        title={`Planned (${post.status === "REVIEW" ? "needs approval" : post.status.toLowerCase()})`}
+                      >
+                        {new Date(post.planned_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} {post.title || "Planned post"}
                       </Link>
                     ))}
                   </div>
@@ -176,6 +205,20 @@ export function CalendarPage() {
                 </ul>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {items && (
+        <div className="calendar-layout planning-layout">
+          <div className="planning-main">
+            <AutopilotPanel canRun={can("run_agents")} onDone={() => void load()} />
+            <PlannedList planned={planned} />
+            <RecurringPanel canRun={can("run_agents")} />
+          </div>
+          <div className="planning-side">
+            <BestTimesCard refresh={refresh} />
+            <PillarsCard refresh={refresh} />
           </div>
         </div>
       )}

@@ -129,6 +129,10 @@ export function commandCenterReducer(
       if (action.taskId !== state.activeTaskId || !id || id === state.activeAgent) {
         return state;
       }
+      if (state.activeIntent === "CONTENT_PLAN") {
+        // A plan alternates writer and designer for every post: show who works, no chat line each time.
+        return { ...state, activeAgent: id };
+      }
       const text = STEP_TEXT[id] ?? `${agentLabel(id)} agent is working…`;
       return {
         ...state,
@@ -143,8 +147,11 @@ export function commandCenterReducer(
       }
       const ok = action.status === "COMPLETED";
       const campaign = state.activeIntent === "CAMPAIGN";
+      const plan = state.activeIntent === "CONTENT_PLAN";
       const poster = ok && action.poster ? action.poster : undefined;
-      const text = ok
+      const text = ok && plan
+        ? "Your content plan is ready. The posts wait for approval in Calendar; nothing is published until you approve and schedule them."
+        : ok
         ? campaign
           ? poster
             ? "Your campaign is ready: research, a post draft and a poster. Review them before anything is published."

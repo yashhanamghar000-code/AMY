@@ -117,7 +117,8 @@ class ContentAgent(BaseAgent):
             if input_data.get("research_id"):
                 # Chained run (campaign): use exactly this research.
                 latest_research = await store.get_research(str(input_data["research_id"]))
-            if latest_research is None:
+            if latest_research is None and input_data.get("use_research", True):
+                # (Planned posts set use_research=False: unrelated research must not be cited.)
                 research_reports = await store.list_research(limit=1)
                 latest_research = research_reports[-1] if research_reports else None
 

@@ -97,6 +97,13 @@ async def _publish_claimed(workspace_id: str, item: dict[str, Any]) -> None:
             await events.publish(
                 {"type": "post.publish_failed", "post_id": item["post_id"], "error": str(exc)}
             )
+            from app.services import notification_service
+
+            await notification_service.notify(
+                "post.publish_failed", f"Scheduled post not published: {item.get('post_title') or 'post'}",
+                body="Open the post to see the error and try again.", link=f"/posts?post={item['post_id']}",
+                post_id=item["post_id"], audience="approvers",
+            )
 
 
 async def publish_due(now: datetime | None = None) -> int:
@@ -116,6 +123,14 @@ async def scheduler_loop(stop: asyncio.Event | None = None) -> None:
             raise
         except Exception:
             logger.exception("Scheduler iteration failed")
+        try:
+            from app.services.recurring_service import run_due
+
+            await run_due()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Recurring tasks iteration failed")
         await asyncio.sleep(interval)
 
 

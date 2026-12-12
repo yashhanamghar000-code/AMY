@@ -209,6 +209,35 @@ is published as `agent.progress` events (WebSocket) with human-readable steps.
 `GET /models/status` returns availability for everyone and model names / GPU
 memory for `manage_models` (admin); never URLs or paths.
 
+#### Planning (Group D)
+
+* **Autopilot** (`POST /calendar/autopilot`, or a chat command matching
+  `CommandRouter.PLAN_PATTERNS` → `CONTENT_PLAN`): `planning_service.plan_slots`
+  (dates in the given IANA zone from tomorrow, stored UTC) → `rotate_pillars`
+  (least used, then longest unused, round robin) → `plan_topics` (strict JSON;
+  mock: pillar + rotating angle) → for each slot the executor runs the real
+  `content` agent (`use_research: false`, so unrelated research is not cited)
+  and optionally `creative` (brand or AI background), sets `pillar`,
+  `planned_at`, `plan_task_id` and moves the post DRAFT → REVIEW. Nothing is
+  scheduled or published. One `plan.ready` notification (approvers, e-mail).
+  Usage: the endpoint charges one AI run per post up front (`prepaid`); a chat or
+  recurring plan charges 1 at start and the rest in the executor.
+* **Best times**: only posts with `metrics` typed in by the team
+  (`POST /content/{id}/metrics`, PUBLISHED only). Fewer than 5 → `basis:
+  general` with a note that says it is not measured; ≥ 5 → average of
+  reactions + comments + reposts per weekday and time block in the viewer's zone.
+* **Recurring tasks**: `recurring` records (`ACTIVE|PAUSED`), `due_at` mirrors
+  `next_run_at` (`DUE_FIELDS`). `scheduler_loop` → `recurring_service.run_due` →
+  `claim_due_recurring` moves `due_at` to the next run with a conditional
+  UPDATE on the old `due_at` (one worker per run), then starts a normal task
+  under `tenant(workspace, created_by)`. Validation refuses `LINKEDIN_PUBLISH` /
+  `LINKEDIN_SCHEDULE` and unknown commands. Failures set `last_error` and notify.
+* **Notifications**: `notification` records with `audience` (`approvers` =
+  roles with `approve_posts`, or `all`) and per-user `read_by`; pushed as
+  `notification.created` on the WebSocket. Created on review, approve, request
+  changes, scheduled publish failure, plan ready, recurring failure. E-mail
+  (`NOTIFICATION_EMAILS`, needs SMTP) only to approvers, title + link, no post text.
+
 Error codes returned to clients: `AI_NOT_CONFIGURED` (503), `AI_TIMEOUT` (504),
 `AI_RATE_LIMITED` (429), `AI_BAD_RESPONSE` (502), `AI_PROVIDER_ERROR` (502).
 Messages never contain the vendor name, prompts or keys (unit-tested).
