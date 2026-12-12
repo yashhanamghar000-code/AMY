@@ -10,7 +10,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 from pydantic import BaseModel, Field
 
-from app.api.dependencies import WorkspaceContext, current_user, require
+from app.api.dependencies import WorkspaceContext, current_user, limit_commands, require
 from app.auth import roles, service
 from app.billing.plans import get_plan
 from app.core.config import get_settings
@@ -49,6 +49,11 @@ class ProfileUpdate(BaseModel):
     topics_to_avoid: list[str] | str | None = None
     competitors: list[str] | str | None = None
     brand_colors: list[str] | str | None = None
+    voice_examples: list[str] | str | None = None
+
+
+class VoiceSamples(BaseModel):
+    samples: list[str] = Field(min_length=3, max_length=10)
 
 
 class RoleChange(BaseModel):
@@ -119,6 +124,23 @@ async def update_profile(payload: ProfileUpdate, ctx: WorkspaceContext = Depends
         "success": True,
         "data": {"profile": profile, "missing": missing_onboarding_fields(profile)},
     }
+
+
+@router.post("/current/profile/voice", dependencies=[Depends(limit_commands)])
+async def learn_brand_voice(
+    payload: VoiceSamples, ctx: WorkspaceContext = Depends(require("manage_profile"))
+):
+    """Describe the voice of 3-10 pasted posts. Returns a proposal; nothing is saved."""
+
+    from app.services import writing_service
+
+    samples = [s[:3000] for s in payload.samples]
+    await usage_service.consume(ctx.workspace_id, usage_service.AI_RUNS)
+    try:
+        data = await writing_service.learn_voice(samples, await get_store().get_company_profile())
+    except ValueError as exc:
+        raise bad_request(str(exc), "VOICE_SAMPLES") from exc
+    return {"success": True, "data": data}
 
 
 MAX_LOGO_BYTES = 2_000_000

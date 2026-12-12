@@ -20,6 +20,7 @@ import type { Post } from "../../types/content";
 import { formatDateTime, toLocalInputValue } from "../../utils/time";
 import { waitForTask } from "../../utils/waitForTask";
 import { STATUS_TONE, statusLabel } from "./PostsPage";
+import { WritingTools, type DraftPatch } from "./WritingTools";
 
 const EDITABLE = new Set(["DRAFT", "REVIEW", "APPROVED"]);
 
@@ -118,6 +119,12 @@ export function PostEditor({
   const set = (key: keyof typeof draft) => (value: string | string[]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
+  const applySuggestion = (patch: DraftPatch, label: string) => {
+    setDraft((current) => ({ ...current, ...patch }));
+    setError("");
+    setMessage(`${label}. Review it and click “Save changes” to keep it.`);
+  };
+
   return (
     <div className="panel card post-editor">
       <div className="post-editor-head">
@@ -147,6 +154,15 @@ export function PostEditor({
         <TextField label="Call to action" value={draft.cta} onChange={set("cta")} disabled={!editable} />
         <ListField label="Hashtags" value={draft.hashtags} onChange={set("hashtags")} disabled={!editable} />
       </div>
+
+      <WritingTools
+        post={post}
+        hashtags={cleanList(draft.hashtags)}
+        canApply={editable}
+        canRun={EDITABLE.has(post.status) && can("run_agents")}
+        onApply={applySuggestion}
+        onCarousel={() => void onChanged()}
+      />
 
       {post.image_asset_id && (
         <figure className="post-image">

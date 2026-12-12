@@ -38,6 +38,7 @@ Products and services: {_join(profile.get("services"))}
 Target audience: {_join(profile.get("target_audience"))}
 Content pillars: {_join(profile.get("content_pillars"))}
 Brand voice: {profile.get("brand_voice") or "Professional and clear"}
+Phrases in our voice: {_join(profile.get("voice_examples"))}
 Preferred call to action: {profile.get("preferred_cta") or "-"}
 Preferred hashtags: {_join(profile.get("preferred_hashtags"))}
 Topics to avoid: {_join(profile.get("topics_to_avoid"))}

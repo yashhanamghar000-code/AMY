@@ -8,6 +8,7 @@ import type {
   ProfileResponse,
   Role,
   UsageSummary,
+  VoiceProposal,
   WorkspaceSummary,
 } from "../../types/account";
 import { apiRequest } from "./client";
@@ -24,6 +25,9 @@ export const getProfile = () => apiRequest<ProfileResponse>("/workspaces/current
 
 export const updateProfile = (profile: Partial<CompanyProfile>) =>
   apiRequest<ProfileResponse>("/workspaces/current/profile", { method: "PUT", body: profile });
+
+export const learnVoice = (samples: string[]) =>
+  apiRequest<VoiceProposal>("/workspaces/current/profile/voice", { method: "POST", body: { samples } });
 
 export function uploadLogo(file: File) {
   const form = new FormData();

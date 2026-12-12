@@ -61,8 +61,16 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | POST | `/content/{id}/review` | DRAFT → REVIEW | edit_posts |
 | POST | `/content/{id}/approve`, `/content/{id}/reject` | approve / request changes (→ DRAFT with note) | approve_posts |
 | GET/POST | `/creative`, `/creative/generate` | assets / `{post_id}` → image task | read / run_agents |
+| GET | `/content/tools/options` | tones and variation styles | read |
+| POST | `/content/{id}/variations` `{tone?}` | 3 rewrites (short, story, list); not saved | run_agents |
+| POST | `/content/{id}/rewrite` `{tone}` | the post in another tone; not saved | run_agents |
+| POST | `/content/{id}/hooks` | 5 alternative first lines | run_agents |
+| POST | `/content/{id}/hashtags/score` `{tags?}` | rule-based scores + reasons + ideas (no AI, no reach data) | read |
+| POST | `/content/{id}/carousel` `{slides: 5-8}` | carousel asset (PDF + PNG pages, `?page=n` preview) | run_agents |
+| POST | `/content/repurpose` `{url | text, count}` | 1–5 new DRAFT posts from an article (SSRF-guarded fetch) | run_agents |
+| POST | `/workspaces/current/profile/voice` `{samples[3-10]}` | voice proposal (summary, do/don't, phrases from the samples, measured stats); nothing saved | manage_profile |
 | GET | `/assets/{id}` | asset details for the editor (type, size, poster text, format names; no storage keys or prompts) | read |
-| GET | `/assets/{id}/file` | image bytes (sandbox CSP) | read |
+| GET | `/assets/{id}/file?format=png\|jpg\|svg\|pdf&page=n` | file bytes (sandbox CSP) | read |
 | GET | `/linkedin/status` · POST `/linkedin/connect` · DELETE `/linkedin/connection` | per-workspace connection (OAuth or demo) | read / manage_linkedin |
 | GET | `/linkedin/oauth/callback` | LinkedIn redirect (signed state) | — |
 | POST | `/linkedin/publish/{post_id}` | publish an APPROVED post | publish_posts |

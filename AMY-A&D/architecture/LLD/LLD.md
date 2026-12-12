@@ -172,6 +172,19 @@ sampler runs, ComfyUI websocket `progress` messages become
 `GET /assets/{id}` returns editor details (no storage keys/prompts); the
 frontend opens a post's poster with `/create?post=<id>`.
 
+#### Writing tools (`services/writing_service.py`)
+
+Per post: tone rewrite, 3 variations, 5 hooks, carousel slide text (strict JSON
+schemas, deterministic mock branch); results are suggestions the editor applies
+and the user saves. Hashtag scoring is rule-based (post text, preferred tags,
+pillars, broad/long/invalid tags) and says it uses no reach data. Carousel:
+`services/poster/carousel.py` renders 1080×1350 branded pages → PNG pages +
+one PDF (`asset_type: carousel`, `page_keys`). Repurpose: `fetch_html` (SSRF
+guard on every hop) + `extract` → N drafts saved as `DRAFT` posts with
+`sources_used`. Voice learning: measured stats + model description; example
+phrases are kept only if they occur in the samples; saved into
+`brand_voice` / `voice_examples` (used by `brand_block`) only by the user.
+
 #### Campaign task
 
 `POST /creative/campaigns` → task type `CAMPAIGN`, plan `research → content →

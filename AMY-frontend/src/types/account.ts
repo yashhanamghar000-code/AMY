@@ -49,6 +49,19 @@ export interface CompanyProfile {
   brand_colors: string[];
   /** Uploaded logo (asset id), set via the logo endpoints only. */
   logo_asset_id: string;
+  /** Short phrases that sound like the brand (from "Learn our voice"). */
+  voice_examples: string[];
+}
+
+/** POST /workspaces/current/profile/voice: a proposal, nothing saved. */
+export interface VoiceProposal {
+  summary: string;
+  do: string[];
+  dont: string[];
+  example_phrases: string[];
+  stats: Record<string, number | boolean>;
+  /** Ready-to-save text for the brand voice field. */
+  brand_voice: string;
 }
 
 export interface ProfileResponse {

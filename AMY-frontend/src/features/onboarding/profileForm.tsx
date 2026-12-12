@@ -19,6 +19,7 @@ export const EMPTY_PROFILE: CompanyProfile = {
   competitors: [],
   brand_colors: [],
   logo_asset_id: "",
+  voice_examples: [],
 };
 
 export type ProfileSection = "company" | "audience" | "content";

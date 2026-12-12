@@ -20,6 +20,9 @@ export interface Post {
   keywords?: string[];
   visual_concept?: string;
   image_asset_id?: string | null;
+  carousel_asset_id?: string | null;
+  angle?: string;
+  sources_used?: string[];
   asset_path?: string | null;
   linkedin_post_id?: string | null;
   linkedin_url?: string | null;
@@ -48,4 +51,58 @@ export interface PublishResult {
   post_id?: string;
   linkedin_post_id?: string;
   linkedin_url?: string | null;
+}
+
+export type Tone = "professional" | "friendly" | "bold" | "storytelling";
+
+export interface WritingOptions {
+  tones: { id: Tone; label: string; description: string }[];
+  variation_styles: { id: string; label: string }[];
+}
+
+/** A suggested rewrite; nothing is saved until the user applies and saves it. */
+export interface DraftText {
+  hook: string;
+  body: string;
+  cta: string;
+}
+
+export interface Variation extends DraftText {
+  style: "short" | "story" | "list";
+  label: string;
+}
+
+export interface HookIdea {
+  style: string;
+  text: string;
+}
+
+export interface HashtagScore {
+  tag: string;
+  score: number;
+  verdict: "keep" | "consider" | "replace";
+  reasons: string[];
+}
+
+export interface HashtagReport {
+  scores: HashtagScore[];
+  suggestions: string[];
+  advice: string[];
+  /** States what the score is based on (no live reach data). */
+  basis: string;
+}
+
+export interface CarouselAsset {
+  id: string;
+  asset_type: "carousel";
+  pages: number;
+  slides: { title: string; body: string }[];
+  formats: string[];
+}
+
+export interface RepurposeInput {
+  url?: string;
+  text?: string;
+  title?: string;
+  count: number;
 }

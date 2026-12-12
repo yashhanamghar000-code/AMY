@@ -4,10 +4,19 @@ import { useRouter } from "../../app/router";
 import { Badge, errorMessage, Loading, Notice } from "../../components/ui/Form";
 import { useAuth } from "../../contexts/AuthContext";
 import { generatePost, listPosts } from "../../services/api/content";
-import type { Post, PostStatus } from "../../types/content";
+import type { Post, PostStatus, Tone } from "../../types/content";
 import { formatDateTime } from "../../utils/time";
 import { waitForTask } from "../../utils/waitForTask";
 import { PostEditor } from "./PostEditor";
+import { RepurposePanel } from "./RepurposePanel";
+
+const TONES: { id: Tone | ""; label: string }[] = [
+  { id: "", label: "Brand voice" },
+  { id: "professional", label: "Professional" },
+  { id: "friendly", label: "Friendly" },
+  { id: "bold", label: "Bold" },
+  { id: "storytelling", label: "Storytelling" },
+];
 
 const FILTERS: { label: string; status?: PostStatus }[] = [
   { label: "All" },
@@ -40,6 +49,9 @@ export function PostsPage() {
   const [error, setError] = useState("");
   const [topic, setTopic] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [tone, setTone] = useState<Tone | "">("");
+  const [repurpose, setRepurpose] = useState(false);
+  const [notice, setNotice] = useState("");
   const selectedId = search.get("post");
 
   const load = useCallback(async () => {
@@ -66,7 +78,7 @@ export function PostsPage() {
     setGenerating(true);
     setError("");
     try {
-      const { task_id } = await generatePost(topic.trim());
+      const { task_id } = await generatePost(topic.trim(), tone || undefined);
       const task = await waitForTask(task_id);
       if (task.status !== "COMPLETED") {
         throw new Error(task.error || "The content agent could not write this post.");
@@ -103,14 +115,36 @@ export function PostsPage() {
               onChange={(event) => setTopic(event.target.value)}
               disabled={generating}
             />
+            <select aria-label="Tone" value={tone} onChange={(e) => setTone(e.target.value as Tone | "")} disabled={generating}>
+              {TONES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
             <button className="btn btn-primary" type="submit" disabled={generating || !topic.trim()}>
               {generating ? "Writing…" : "Write post"}
+            </button>
+            <button className="btn" type="button" onClick={() => setRepurpose((v) => !v)} disabled={generating}>
+              Repurpose article
             </button>
           </form>
         )}
       </div>
 
       {error && <Notice kind="error">{error}</Notice>}
+      {notice && <Notice kind="success">{notice}</Notice>}
+      {repurpose && (
+        <RepurposePanel
+          onClose={() => setRepurpose(false)}
+          onCreated={(created) => {
+            setRepurpose(false);
+            setNotice(`${created.length} draft post${created.length === 1 ? "" : "s"} created from the article.`);
+            setFilter(undefined);
+            void load().then(() => created[0] && select(created[0].id));
+          }}
+        />
+      )}
 
       <div className="tabs" role="tablist">
         {FILTERS.map((f) => (

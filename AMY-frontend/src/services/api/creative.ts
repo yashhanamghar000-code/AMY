@@ -38,11 +38,12 @@ export const renderPoster = (
   });
 
 /** URL of an asset file (works in <img src> and download links: the session cookie authenticates it). */
-export function assetUrl(assetId: string, format?: PosterFormat, download = false): string {
+export function assetUrl(assetId: string, format?: PosterFormat | "pdf", download = false, page?: number): string {
   const params = new URLSearchParams();
   const workspace = getApiWorkspace();
   if (workspace) params.set("workspace", workspace);
   if (format) params.set("format", format);
+  if (page) params.set("page", String(page));
   if (download) params.set("download", "true");
   const query = params.toString();
   return `${env.apiBaseUrl}/assets/${encodeURIComponent(assetId)}/file${query ? `?${query}` : ""}`;

@@ -31,6 +31,7 @@ from app.core.tenancy import current_workspace_id
 from app.repositories import get_store
 from app.services import content_service
 from app.services.image_prompt_builder import build_image_prompt
+from app.services.poster.carousel import CarouselSpec, render_carousel
 from app.services.poster.layouts import (
     GENERATION_SIZES,
     normalize_layout,
@@ -44,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 Progress = Callable[[str, int], Awaitable[None]]
 
-MIME = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml"}
+MIME = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml", "pdf": "application/pdf"}
 
 
 async def _no_progress(message: str, percent: int) -> None:
@@ -304,6 +305,56 @@ async def rerender_poster(
             profile=profile,
             background_asset_id=str(background_id),
             extra={"image_prompt": poster.get("image_prompt"), "seed": poster.get("seed")},
+        )
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+async def create_carousel(
+    post: dict[str, Any], profile: dict[str, Any], slides: list[dict[str, str]]
+) -> dict[str, Any]:
+    """Render carousel pages (PNG) + one PDF, store them, record a ``carousel`` asset."""
+
+    if not slides:
+        raise ValueError("A carousel needs at least one slide.")
+    work = Path(tempfile.mkdtemp(prefix="amy-carousel-"))
+    try:
+        primary, accent = brand_colors(profile)
+        spec = CarouselSpec(
+            slides=slides,
+            brand_name=company_name(profile),
+            primary_color=primary,
+            accent_color=accent,
+            logo_path=await _logo_file(profile, work),
+            fonts_dir=get_settings().poster_fonts_dir,
+        )
+        files = await asyncio.to_thread(render_carousel, spec, work / "out")
+
+        asset_id = str(uuid4())
+        storage = get_storage()
+        pdf_key = _key(asset_id, "pdf")
+        await storage.save(files["pdf"], pdf_key, MIME["pdf"])
+        page_keys = []
+        for i, path in enumerate(files["pages"], 1):
+            key = f"workspaces/{current_workspace_id()}/images/{asset_id}-p{i}.png"
+            await storage.save(path, key, MIME["png"])
+            page_keys.append(key)
+        return await get_store().add_asset(
+            {
+                "id": asset_id,
+                "post_id": post.get("id"),
+                "asset_type": "carousel",
+                "storage_key": pdf_key,
+                "mime_type": MIME["pdf"],
+                "formats": {"pdf": pdf_key, "png": page_keys[0]},
+                "page_keys": page_keys,
+                "pages": len(page_keys),
+                "slides": slides,
+                "width": 1080,
+                "height": 1350,
+                "provider": "local",
+                "created_at": time.time(),
+            }
         )
     finally:
         shutil.rmtree(work, ignore_errors=True)

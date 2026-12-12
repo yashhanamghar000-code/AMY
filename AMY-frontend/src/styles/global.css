@@ -885,3 +885,23 @@ code { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); }
 @media (max-width: 960px) {
   .create-grid, .poster-layout { grid-template-columns: 1fr; }
 }
+
+/* ---------- Writing tools (post editor) ---------- */
+.writing-tools { display: grid; gap: 10px; margin: 14px 0; padding: 12px; border: 1px dashed var(--line-2); border-radius: var(--radius-sm); }
+.writing-tools-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.writing-tools-bar .field-label { margin-right: 4px; }
+.inline-select select { min-height: 30px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); color: var(--ink); background: var(--surface-solid); font: inherit; font-size: 13px; }
+.suggestion { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.suggestion-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-transform: capitalize; }
+.suggestion-hook { font-weight: 600; }
+.suggestion-body { white-space: pre-line; color: var(--ink-2); font-size: 13.5px; }
+.suggestion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.suggestion-list { display: grid; gap: 6px; padding: 0; list-style: none; }
+.suggestion-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+.hashtag-scores { display: grid; gap: 6px; padding: 0; list-style: none; }
+.hashtag-scores li { display: grid; grid-template-columns: 44px auto 1fr; align-items: baseline; gap: 8px; }
+.carousel-pages { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.carousel-pages img { width: 120px; flex: none; border-radius: 3px; border: 1px solid var(--line-2); }
+.inline-form select { min-height: 36px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); color: var(--ink); background: var(--surface-solid); font: inherit; }
+.repurpose { margin-bottom: 16px; }
+.suggestion > .btn { justify-self: start; }

@@ -11,6 +11,7 @@ from app.ai.manager import get_ai_manager
 from app.core.config import get_settings
 from app.repositories import get_store
 from app.services.memory_service import memory_service
+from app.services.writing_service import TONES
 
 logger = logging.getLogger(__name__)
 
@@ -177,12 +178,15 @@ class ContentAgent(BaseAgent):
 
                 ai = get_ai_manager()
 
+                tone = TONES.get(str(input_data.get("tone") or "").lower())
+                tone_line = f"\nTONE: {tone}\n" if tone else ""
+
                 prompt = f"""
 Create one original LinkedIn post.
 
 TOPIC:
 {topic}
-
+{tone_line}
 {brand_block(profile)}
 
 RELEVANT MEMORY:

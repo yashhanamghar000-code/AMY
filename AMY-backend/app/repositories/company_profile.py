@@ -16,6 +16,7 @@ LIST_FIELDS = (
     "topics_to_avoid",
     "competitors",
     "brand_colors",
+    "voice_examples",
 )
 
 TEXT_FIELDS = (

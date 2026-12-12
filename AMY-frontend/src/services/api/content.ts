@@ -1,4 +1,18 @@
-import type { Post, PostEdit, PostStatus, PublishResult, ScheduledPost } from "../../types/content";
+import type {
+  CarouselAsset,
+  DraftText,
+  HashtagReport,
+  HookIdea,
+  Post,
+  PostEdit,
+  PostStatus,
+  PublishResult,
+  RepurposeInput,
+  ScheduledPost,
+  Tone,
+  Variation,
+  WritingOptions,
+} from "../../types/content";
 import { apiRequest } from "./client";
 
 const post = (id: string) => `/content/${encodeURIComponent(id)}`;
@@ -8,8 +22,31 @@ export const listPosts = (status?: PostStatus) =>
 
 export const getPost = (id: string) => apiRequest<Post>(post(id));
 
-export const generatePost = (topic: string) =>
-  apiRequest<{ task_id: string }>("/content/generate", { method: "POST", body: { topic } });
+export const generatePost = (topic: string, tone?: Tone) =>
+  apiRequest<{ task_id: string }>("/content/generate", {
+    method: "POST",
+    body: tone ? { topic, tone } : { topic },
+  });
+
+export const getWritingOptions = () => apiRequest<WritingOptions>("/content/tools/options");
+
+export const getVariations = (id: string, tone?: Tone) =>
+  apiRequest<Variation[]>(`${post(id)}/variations`, { method: "POST", body: tone ? { tone } : {} });
+
+export const rewriteTone = (id: string, tone: Tone) =>
+  apiRequest<DraftText & { tone: Tone }>(`${post(id)}/rewrite`, { method: "POST", body: { tone } });
+
+export const getHooks = (id: string) => apiRequest<HookIdea[]>(`${post(id)}/hooks`, { method: "POST" });
+
+export const scoreHashtags = (id: string, tags?: string[]) =>
+  apiRequest<HashtagReport>(`${post(id)}/hashtags/score`, { method: "POST", body: tags ? { tags } : {} });
+
+export const createCarousel = (id: string, slides = 6) =>
+  apiRequest<CarouselAsset>(`${post(id)}/carousel`, { method: "POST", body: { slides } });
+
+/** Article (web address or pasted text) -> several draft posts. */
+export const repurposeArticle = (input: RepurposeInput) =>
+  apiRequest<Post[]>("/content/repurpose", { method: "POST", body: input });
 
 export const editPost = (id: string, changes: PostEdit) =>
   apiRequest<Post>(post(id), { method: "PATCH", body: changes });

@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { getProfile, updateProfile } from "../../services/api/workspaces";
 import type { CompanyProfile } from "../../types/account";
 import { BrandAssets } from "./BrandAssets";
+import { VoiceLearning } from "./VoiceLearning";
 import { cleanProfile, normalizeProfile, ProfileFields } from "../onboarding/profileForm";
 
 export function CompanySettings() {
@@ -14,6 +15,7 @@ export function CompanySettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [voiceNote, setVoiceNote] = useState("");
   const readOnly = !can("manage_profile");
 
   useEffect(() => {
@@ -61,6 +63,20 @@ export function CompanySettings() {
       <ProfileFields section="company" profile={profile} onChange={change} disabled={readOnly || busy} />
       <h2>Audience & voice</h2>
       <ProfileFields section="audience" profile={profile} onChange={change} disabled={readOnly || busy} />
+      {!readOnly && (
+        <>
+          <h3>Learn our voice from earlier posts</h3>
+          {voiceNote && <Notice kind="success">{voiceNote}</Notice>}
+          <VoiceLearning
+            disabled={busy}
+            onApply={(brandVoice, examples) => {
+              change("brand_voice", brandVoice);
+              change("voice_examples", examples);
+              setVoiceNote("The Brand voice field above now holds the learned voice. Click “Save profile” to keep it.");
+            }}
+          />
+        </>
+      )}
       <h2>Content</h2>
       <ProfileFields section="content" profile={profile} onChange={change} disabled={readOnly || busy} />
       <h2>Brand for posters</h2>

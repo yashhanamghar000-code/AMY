@@ -18,12 +18,12 @@ async def list_assets(ctx: WorkspaceContext = Depends(require("read"))):
     return {"success": True, "data": await get_store().list_assets()}
 
 
-MIME = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml"}
+MIME = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml", "pdf": "application/pdf"}
 
 # What the editor needs; storage keys and prompts stay on the server.
 PUBLIC_FIELDS = (
     "id", "post_id", "asset_type", "mime_type", "width", "height",
-    "background_asset_id", "poster", "concept", "created_at",
+    "background_asset_id", "poster", "concept", "created_at", "slides", "pages",
 )
 
 
@@ -44,7 +44,8 @@ async def asset_details(asset_id: str, ctx: WorkspaceContext = Depends(require("
 @router.get("/{asset_id}/file")
 async def asset_file(
     asset_id: str,
-    format: Literal["png", "jpg", "svg"] | None = Query(None),
+    format: Literal["png", "jpg", "svg", "pdf"] | None = Query(None),
+    page: int | None = Query(None, ge=1, le=20),
     download: bool = Query(False),
     ctx: WorkspaceContext = Depends(require("read")),
 ):
@@ -58,6 +59,11 @@ async def asset_file(
         if not key:
             raise not_found("Asset format")
         mime = MIME[format]
+    if page is not None:  # carousel page preview
+        pages = asset.get("page_keys") or []
+        if page > len(pages):
+            raise not_found("Page")
+        key, mime, format = pages[page - 1], MIME["png"], "png"
     storage = get_storage()
     url = await storage.public_url(key)
     if url:

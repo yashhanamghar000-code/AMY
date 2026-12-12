@@ -46,6 +46,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 | 26 | Research engine (search, page extraction, SSRF guard, only fetched sources cited) | ✅ offline · 🟡 live web | unit tests |
 | 27 | Posters: 4 layouts, 5 LinkedIn ratios, brand colours/logo, PNG/JPG/SVG, re-render | ✅ | unit + integration tests, visual check |
 | 28 | Campaign task, model status API, logo upload; Create page, AI models settings, brand assets UI | ✅ | 139 backend tests, 36 frontend tests, build, Playwright walkthrough (mock) |
+| 30 | Group B content: tone on generate + rewrite, 3 variations (short/story/list), 5 hook ideas, rule-based hashtag scores (no reach data), carousel PDF (5–8 branded 4:5 pages), repurpose an article (URL or text → drafts), brand-voice learning from 3–10 posts (proposal, saved only on "Save profile") | ✅ mock · 🟡 real model quality + live article fetch | 159 backend tests, 43 frontend tests, build, Playwright (mock) |
 | 29 | Group A polish: bad-image guard (noise/black/blank → retry once, then clear error), campaign chat steps + poster preview, one-scene image briefs + 4 new styles + text stripped from briefs, "Edit poster" from Posts/chat (`GET /assets/{id}`), live "step x of y" image progress (ComfyUI websocket, best effort) | ✅ mock/fake servers · 🟡 websocket progress + new prompts on real GPU | 152 backend tests, 38 frontend tests, build, Playwright (mock) |
 
 ## Remaining legacy items (intentionally not changed)
@@ -93,3 +94,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   the model check, campaign messages + poster preview in the Playground chat, better image
   prompts, Edit poster from Posts, live image steps. Backend 152 tests + ruff, frontend
   typecheck, 38 tests + build, Playwright (mock) pass. Not yet run on the real GPU.
+* 2026-12-12 — Group B (content tools) implemented: `writing_service`, carousel renderer,
+  repurpose + voice endpoints, Writing tools in the post editor, Repurpose panel, Learn our
+  voice in company settings. Backend 159 tests + ruff, frontend typecheck, 43 tests + build,
+  Playwright (mock) pass. Real-model output quality not yet checked on the GPU.
