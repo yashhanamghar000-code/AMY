@@ -46,6 +46,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 | 26 | Research engine (search, page extraction, SSRF guard, only fetched sources cited) | ✅ offline · 🟡 live web | unit tests |
 | 27 | Posters: 4 layouts, 5 LinkedIn ratios, brand colours/logo, PNG/JPG/SVG, re-render | ✅ | unit + integration tests, visual check |
 | 28 | Campaign task, model status API, logo upload; Create page, AI models settings, brand assets UI | ✅ | 139 backend tests, 36 frontend tests, build, Playwright walkthrough (mock) |
+| 31 | Group C visuals: 6 templates (quote, key number, chart, event, hiring, launch) with brand-colour previews, charts/key numbers from figures found word for word in the research pages (own numbers labelled "your data"), photo upload as background (re-encoded, EXIF stripped), instant brand/photo posters without the GPU, "High quality" option (`sdxl_standard` + SDXL base 1.0), "Change the picture" img2img (`sdxl_img2img`, whole picture, no masks) | ✅ mock/fake servers · 🟡 quality model + img2img on the real GPU | 185 backend tests, 48 frontend tests, build, Playwright (mock) |
 | 30 | Group B content: tone on generate + rewrite, 3 variations (short/story/list), 5 hook ideas, rule-based hashtag scores (no reach data), carousel PDF (5–8 branded 4:5 pages), repurpose an article (URL or text → drafts), brand-voice learning from 3–10 posts (proposal, saved only on "Save profile") | ✅ mock · 🟡 real model quality + live article fetch | 159 backend tests, 43 frontend tests, build, Playwright (mock) |
 | 29 | Group A polish: bad-image guard (noise/black/blank → retry once, then clear error), campaign chat steps + poster preview, one-scene image briefs + 4 new styles + text stripped from briefs, "Edit poster" from Posts/chat (`GET /assets/{id}`), live "step x of y" image progress (ComfyUI websocket, best effort) | ✅ mock/fake servers · 🟡 websocket progress + new prompts on real GPU | 152 backend tests, 38 frontend tests, build, Playwright (mock) |
 
@@ -98,3 +99,9 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   repurpose + voice endpoints, Writing tools in the post editor, Repurpose panel, Learn our
   voice in company settings. Backend 159 tests + ruff, frontend typecheck, 43 tests + build,
   Playwright (mock) pass. Real-model output quality not yet checked on the GPU.
+* 2026-12-12 — Group C (visuals) implemented: poster templates + gallery, research figures
+  (`/creative/figures`, research now stores the page text it read), chart/stat/quote
+  layouts, photo backgrounds, instant posters (`POST /creative/posters`), quality option,
+  img2img edit task. Fixed: long words in headlines are no longer cut ("foreca…"); the
+  font shrinks instead. Backend 185 tests + ruff, frontend typecheck, 48 tests + build,
+  Playwright (mock) pass. The quality and img2img workflows are not yet run on the GPU.

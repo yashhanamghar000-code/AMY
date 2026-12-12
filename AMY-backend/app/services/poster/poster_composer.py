@@ -51,8 +51,19 @@ class PosterSpec:
     ratio: str = "1:1"
     logo_path: Path | None = None
     fonts_dir: Path | None = None
+    #: small label above the headline ("WE'RE HIRING", "NEW", "WEBINAR · 12 MAR")
+    badge: str = ""
+    #: credit line at the bottom ("Source: example.com"); required for numbers
+    source: str = ""
+    #: chart layout: [{"label": str, "value": float}], up to 6 bars
+    chart: list[dict[str, Any]] = field(default_factory=list)
+    chart_unit: str = ""
 
     def __post_init__(self) -> None:
+        self.badge = " ".join(self.badge.split())[:40]
+        self.source = " ".join(self.source.split())[:120]
+        self.chart = clean_chart(self.chart)
+        self.chart_unit = " ".join(self.chart_unit.split())[:12]
         self.headline = " ".join(self.headline.split())[:140]
         self.subtitle = " ".join(self.subtitle.split())[:220]
         self.cta = " ".join(self.cta.split())[:40]
@@ -65,6 +76,21 @@ class PosterSpec:
     @property
     def size(self) -> tuple[int, int]:
         return RATIOS[self.ratio]
+
+
+def clean_chart(items: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        label = " ".join(str(item.get("label", "")).split())[:40]
+        try:
+            value = float(item.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if label and value >= 0:
+            out.append({"label": label, "value": value})
+    return out[:6]
 
 
 # ---------------------------------------------------------------------------
@@ -86,7 +112,7 @@ def parse_hex(value: str | None, default: str) -> str:
 
 
 def rgb(hex_color: str) -> tuple[int, int, int]:
-    text = hex_color.lstrip("#")
+    text = parse_hex(hex_color, "#000000").lstrip("#")
     return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
 
 
@@ -157,7 +183,10 @@ def fit_text(
         fnt = font(weight, size, fonts_dir)
         lines = wrap(text, fnt, max_width)
         line_h = int(size * line_spacing)
-        if (len(lines) <= max_lines and line_h * len(lines) <= max_height) or size <= minimum:
+        # A word wider than the box would be cut ("foreca…"): try a smaller size first.
+        words_fit = all(fnt.getlength(word) <= max_width for word in text.split())
+        fits = words_fit and len(lines) <= max_lines and line_h * len(lines) <= max_height
+        if fits or size <= minimum:
             if len(lines) > max_lines:
                 lines = lines[:max_lines]
                 lines[-1] = lines[-1].rstrip(".,;: ") + "…"
@@ -230,7 +259,10 @@ def _text_block(
         if not spec.headline:
             head_lines, head_lh = [], 0
         cta_h = int(unit * 0.075 * max(scale, 0.7)) if spec.cta else 0
+        badge_h = int(unit * 0.052 * max(scale, 0.7)) if spec.badge else 0
         total = head_lh * len(head_lines)
+        if badge_h:
+            total += badge_h + gap
         if sub_lines:
             total += gap + sub_lh * len(sub_lines)
         if cta_h:
@@ -247,6 +279,17 @@ def _text_block(
         if align == "center":
             return int(box.x + (box.w - width) / 2)
         return box.x
+
+    if badge_h:
+        badge_font = font("semibold", int(badge_h * 0.46), spec.fonts_dir)
+        pad = int(badge_h * 0.5)
+        badge_w = int(badge_font.getlength(spec.badge.upper()) + pad * 2 + spec.badge.count(" ") * 0)
+        bx = x_for(badge_w)
+        plan.add("rect", box=Box(bx, y, badge_w, badge_h), fill=cta_fill, radius=badge_h // 2)
+        plan.add("text", text=spec.badge.upper(), x=bx + pad,
+                 y=y + (badge_h - int(badge_font.size * 1.2)) // 2 + int(badge_font.size * 0.05),
+                 weight="semibold", size=badge_font.size, color=cta_text)
+        y += badge_h + gap
 
     for line in head_lines:
         plan.add("text", text=line, x=x_for(head_font.getlength(line)), y=y,
@@ -318,9 +361,9 @@ def build_plan(spec: PosterSpec) -> Plan:
         cta = spec.cta
         spec_no_cta = PosterSpec(**{**spec.__dict__, "cta": ""})
         _text_block(plan, spec_no_cta, Box(m, top, w - 2 * m, banner_h - top - int(m * 0.6)),
-                    color=color, align="left", vertical="center", cta_fill=accent, cta_text="#fff")
+                    color=color, align="left", vertical="center", cta_fill=accent, cta_text=text_on(accent))
         if cta:
-            cta_spec = PosterSpec(**{**spec.__dict__, "headline": "", "subtitle": ""})
+            cta_spec = PosterSpec(**{**spec.__dict__, "headline": "", "subtitle": "", "badge": ""})
             _text_block(plan, cta_spec, Box(m, h - m - int(unit * 0.08), w - 2 * m, int(unit * 0.08)),
                         color=color, align="left", vertical="top", cta_fill=accent,
                         cta_text=text_on(accent))
@@ -332,6 +375,61 @@ def build_plan(spec: PosterSpec) -> Plan:
         _text_block(plan, spec, Box(int(m * 1.6), m * 2, w - int(m * 3.2), h - m * 4),
                     color="#ffffff", align="center", vertical="center",
                     cta_fill=accent, cta_text=text_on(accent))
+
+    elif spec.layout == "quote":
+        plan.add("image", box=Box(0, 0, w, h))
+        plan.add("rect", box=Box(0, 0, w, h), fill=primary, opacity=0.88)
+        color = text_on(primary)
+        mark = font("bold", int(unit * 0.32), spec.fonts_dir)
+        plan.add("text", text="\u201c", x=m - int(unit * 0.01), y=int(m * 0.6), weight="bold",
+                 size=mark.size, color=accent)
+        _brand(plan, spec, m, h - m - int(unit * 0.07), color=color)
+        top = m + int(unit * 0.24)
+        _text_block(plan, spec, Box(m, top, w - 2 * m, h - top - m - int(unit * 0.11)),
+                    color=color, align="left", vertical="center", cta_fill=accent,
+                    cta_text=text_on(accent))
+
+    elif spec.layout == "stat":
+        image_h = int(h * 0.4)
+        plan.add("image", box=Box(0, 0, w, image_h))
+        plan.add("rect", box=Box(0, image_h, w, h - image_h), fill=primary)
+        plan.add("rect", box=Box(0, image_h, w, int(unit * 0.012)), fill=accent)
+        color = text_on(primary)
+        _brand(plan, spec, m, m, color="#ffffff")
+        number_font, number_lines, number_lh = fit_text(
+            spec.headline or " ", "bold", max_width=w - 2 * m, max_height=int(h * 0.22),
+            max_lines=1, start=int(unit * 0.24), minimum=int(unit * 0.08), line_spacing=1.05,
+            fonts_dir=spec.fonts_dir,
+        )
+        y = image_h + int(m * 0.7)
+        for line in number_lines:
+            plan.add("text", text=line, x=m, y=y, weight="bold", size=number_font.size, color=accent)
+            y += number_lh
+        rest = PosterSpec(**{**spec.__dict__, "headline": "", "badge": ""})
+        _text_block(plan, rest, Box(m, y + int(m * 0.2), w - 2 * m, h - y - m - int(unit * 0.06)),
+                    color=color, align="left", vertical="top", cta_fill=accent, cta_text=text_on(accent))
+
+    elif spec.layout == "chart":
+        panel_w = int(w * (0.42 if w >= h else 1.0))
+        stacked = w < h  # portrait / square: text on top, chart below
+        if stacked:
+            text_h = int(h * 0.42)
+            plan.add("rect", box=Box(0, 0, w, text_h), fill=primary)
+            plan.add("image", box=Box(0, text_h, w, h - text_h))
+            plan.add("rect", box=Box(0, text_h, w, h - text_h), fill="#ffffff", opacity=0.9)
+            chart_box = Box(m, text_h + m, w - 2 * m, h - text_h - 2 * m - int(unit * 0.04))
+            text_box = Box(m, m + int(unit * 0.1), w - 2 * m, text_h - m - int(unit * 0.12))
+        else:
+            plan.add("rect", box=Box(0, 0, panel_w, h), fill=primary)
+            plan.add("image", box=Box(panel_w, 0, w - panel_w, h))
+            plan.add("rect", box=Box(panel_w, 0, w - panel_w, h), fill="#ffffff", opacity=0.9)
+            chart_box = Box(panel_w + m, m, w - panel_w - 2 * m, h - 2 * m - int(unit * 0.04))
+            text_box = Box(m, m + int(unit * 0.11), panel_w - 2 * m, h - 2 * m - int(unit * 0.11))
+        color = text_on(primary)
+        _brand(plan, spec, m, m if not stacked else int(m * 0.7), color=color)
+        _text_block(plan, spec, text_box, color=color, align="left", vertical="center",
+                    cta_fill=accent, cta_text=text_on(accent))
+        _bars(plan, spec, chart_box, accent)
 
     else:  # bottom_band
         band_h = int(h * (0.42 if h >= w else 0.5))
@@ -346,7 +444,55 @@ def build_plan(spec: PosterSpec) -> Plan:
         _text_block(plan, spec, Box(m, h - band_h + int(m * 0.8), w - 2 * m, band_h - int(m * 1.6)),
                     color=color, align="left", vertical="center", cta_fill=accent,
                     cta_text=text_on(accent))
+    if spec.source:
+        size = max(14, int(unit * 0.02))
+        src = font("regular", size, spec.fonts_dir)
+        label = spec.source if spec.source.lower().startswith("source") else f"Source: {spec.source}"
+        tw = int(src.getlength(label))
+        pad = int(size * 0.6)
+        bx, by = w - tw - 2 * pad - int(m * 0.5), h - size * 2 - int(m * 0.35)
+        plan.add("rect", box=Box(bx, by, tw + 2 * pad, int(size * 1.7)), fill="#000000", opacity=0.45,
+                 radius=int(size * 0.4))
+        plan.add("text", text=label, x=bx + pad, y=by + int(size * 0.2), weight="regular", size=size,
+                 color="#ffffff")
     return plan
+
+
+def _bars(plan: Plan, spec: PosterSpec, box: Box, accent: str) -> None:
+    """Horizontal bar chart (labels above bars, values at the bar end)."""
+
+    items = spec.chart
+    if not items:
+        return
+    unit = min(plan.width, plan.height)
+    ink = "#111827"
+    top_value = max(item["value"] for item in items) or 1.0
+    row_h = min(int(box.h / len(items)), int(unit * 0.17))
+    label_size = max(16, int(row_h * 0.24))
+    bar_h = max(10, int(row_h * 0.36))
+    value_font = font("bold", label_size, spec.fonts_dir)
+    y = box.y + max(0, (box.h - row_h * len(items)) // 2)
+    widest = max(value_font.getlength(_format_value(i["value"], spec.chart_unit)) for i in items)
+    max_bar = box.w - int(widest) - int(unit * 0.03)
+    for item in items:
+        value_text = _format_value(item["value"], spec.chart_unit)
+        bar_w = max(int(unit * 0.01), int(max_bar * item["value"] / top_value))
+        plan.add("text", text=item["label"], x=box.x, y=y, weight="semibold", size=label_size, color=ink)
+        bar_y = y + int(label_size * 1.45)
+        plan.add("rect", box=Box(box.x, bar_y, max_bar, bar_h), fill="#e5e7eb", radius=bar_h // 2)
+        plan.add("rect", box=Box(box.x, bar_y, bar_w, bar_h), fill=accent, radius=bar_h // 2)
+        plan.add("text", text=value_text, x=box.x + bar_w + int(unit * 0.015),
+                 y=bar_y + (bar_h - int(label_size * 1.2)) // 2, weight="bold", size=label_size, color=ink)
+        y += row_h
+
+
+def _format_value(value: float, unit: str) -> str:
+    text = f"{value:,.1f}".rstrip("0").rstrip(".")
+    if unit in {"%", "x"}:
+        return f"{text}{unit}"
+    if unit in {"$", "€", "£", "₹"}:
+        return f"{unit}{text}"
+    return f"{text} {unit}".strip()
 
 
 # ---------------------------------------------------------------------------

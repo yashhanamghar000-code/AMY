@@ -8,6 +8,9 @@ Local image provider: SDXL (default SDXL-Lightning) through ComfyUI.
 * every image passes ``image_quality.assess`` (noise / black / blank); a bad
   one is retried once with a new seed, then a clear error is raised
 * live "step x of y" progress from ComfyUI's websocket (best effort)
+* ``quality="high"`` uses ``COMFYUI_QUALITY_WORKFLOW`` + its checkpoint;
+  ``source_image`` runs the image-to-image template (``COMFYUI_EDIT_WORKFLOW``)
+  with the sampler settings of the chosen base workflow
 """
 
 import asyncio
@@ -54,7 +57,7 @@ class ComfyUIImageProvider(ImageProvider):
         options: ImageOptions | None = None,
     ) -> ImageResult:
         options = options or ImageOptions()
-        template = self.workflows.get(self.settings.comfyui_workflow)
+        template, base = self._templates(options)
         scale = self.settings.image_resolution_scale
         width, height = snap(options.width * scale), snap(options.height * scale)
         seed = options.seed if options.seed is not None else random.randint(1, 2**31 - 1)
@@ -78,6 +81,22 @@ class ComfyUIImageProvider(ImageProvider):
             raise AIBadImageError()
         return result
 
+    def _templates(self, options: ImageOptions):
+        """(template to run, base template whose sampler settings apply)."""
+
+        high = options.quality == "high"
+        base = self.workflows.get(
+            self.settings.comfyui_quality_workflow if high else self.settings.comfyui_workflow
+        )
+        if options.source_image:
+            return self.workflows.get(self.settings.comfyui_edit_workflow), base
+        return base, base
+
+    def _checkpoint(self, options: ImageOptions) -> str:
+        if options.quality == "high":
+            return self.settings.comfyui_quality_checkpoint
+        return self.settings.comfyui_checkpoint
+
     async def _generate(self, template, prompt, output_path, options, width, height, seed):
         try:
             return await self._run(template, prompt, output_path, options, width, height, seed)
@@ -94,17 +113,31 @@ class ComfyUIImageProvider(ImageProvider):
             pass
 
     async def _run(self, template, prompt, output_path, options, width, height, seed):
+        high = options.quality == "high"
+        # The quality workflow keeps its own sampler settings (fast-model overrides would ruin it).
+        steps = None if high else (options.steps or self.settings.image_steps)
+        cfg = None if high else (options.cfg if options.cfg is not None else self.settings.image_cfg)
         values = {
-            "checkpoint": self.settings.comfyui_checkpoint,
+            "checkpoint": self._checkpoint(options),
             "positive": prompt,
             "negative": options.negative_prompt if template.uses_negative_prompt else "",
             "width": width,
             "height": height,
             "seed": seed,
-            "steps": options.steps or self.settings.image_steps,
-            "cfg": options.cfg if options.cfg is not None else self.settings.image_cfg,
+            "steps": steps,
+            "cfg": cfg,
             "filename_prefix": "AMY",
         }
+        if options.source_image:
+            # Same sampler as the base workflow (Lightning: 4 steps / cfg 1 ...).
+            _, base = self._templates(options)
+            for key in ("steps", "cfg", "sampler_name", "scheduler"):
+                if values.get(key) is None:
+                    values[key] = base.default(key) or _sampler_default(base, key)
+            values["denoise"] = min(0.9, max(0.2, options.denoise or 0.6))
+            values["image"] = await self.client.upload_image(
+                Path(options.source_image).read_bytes(), f"amy-source-{seed}.png"
+            )
         graph = template.build(values)
 
         async with get_gpu_manager().use("image"):
@@ -137,3 +170,12 @@ class ComfyUIImageProvider(ImageProvider):
             height=height,
             seed=seed,
         )
+
+
+def _sampler_default(template, key: str):
+    """Read sampler/scheduler from the template's KSampler when not bound."""
+
+    for node in template.workflow.values():
+        if node.get("class_type") == "KSampler":
+            return node.get("inputs", {}).get(key)
+    return None

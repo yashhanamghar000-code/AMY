@@ -869,6 +869,25 @@ code { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); }
 .poster-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
 .poster-preview { margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
 .poster-preview img { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
+.poster-empty { display: grid; place-items: center; min-height: 220px; text-align: center; padding: 16px; }
+.template-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.template-tile { display: grid; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); color: var(--ink-2); cursor: pointer; text-align: center; }
+.template-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); }
+.template-tile.selected { border-color: var(--accent); box-shadow: var(--glow); color: var(--accent-ink); }
+.template-tile:disabled { opacity: .6; cursor: default; }
+.template-free { display: grid; place-items: center; aspect-ratio: 1; font-size: 28px; color: var(--muted); border-radius: var(--radius-sm); background: var(--surface-solid); }
+.template-label { font-size: 12px; }
+.segmented { display: flex; flex-wrap: wrap; gap: 6px; }
+.segment { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; font-size: 13px; }
+.segment.selected { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.segment input { accent-color: var(--accent); }
+.photo-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.chart-editor { display: grid; gap: 8px; }
+.chart-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; gap: 6px; }
+.figures ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+.figures li { padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.picture-edit { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.poster-make { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .downloads .btn-small { margin-left: 0; }
 .sources { display: grid; gap: 6px; margin: 0; padding-left: 20px; }

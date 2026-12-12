@@ -172,6 +172,22 @@ sampler runs, ComfyUI websocket `progress` messages become
 `GET /assets/{id}` returns editor details (no storage keys/prompts); the
 frontend opens a post's poster with `/create?post=<id>`.
 
+Templates (`layouts.TEMPLATES`: quote, stat, chart, event, hiring, launch) set
+layout, style, background and badge defaults (`PosterOptions.normalized`).
+Extra poster fields: `badge`, `source`, `chart` (≤ 6 bars), `chart_unit`; a
+chart or key number without a source is credited "your data". Backgrounds:
+`ai` (SDXL), `brand` (gradient drawn from the brand colours, no GPU, no model
+call when the headline is given) or `photo` (`save_photo`: validated,
+re-encoded JPEG, asset type `photo`). Research stores the page text it read
+(`evidence`, ≤ 8 × 4000 chars); `poster/figures.find_figures` returns only
+numbers that occur in that text, with their sentence and URL. `quality: high`
+runs `COMFYUI_QUALITY_WORKFLOW` with `COMFYUI_QUALITY_CHECKPOINT` and that
+template's own sampler settings. `edit_poster` (img2img) uploads the current
+background to ComfyUI (`/upload/image`), runs `COMFYUI_EDIT_WORKFLOW` with the
+fast workflow's sampler and `denoise` = strength, stores the new background
+(`edited_from`) and recomposes the same texts. There are no masks: the whole
+picture changes.
+
 #### Writing tools (`services/writing_service.py`)
 
 Per post: tone rewrite, 3 variations, 5 hooks, carousel slide text (strict JSON

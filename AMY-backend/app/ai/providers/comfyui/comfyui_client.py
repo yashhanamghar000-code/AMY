@@ -4,6 +4,7 @@ Thin async client for the ComfyUI HTTP API.
 * ``POST /prompt``                 - queue a workflow (API format)
 * ``GET  /history/{prompt_id}``    - poll until the run finished
 * ``GET  /view``                   - download an output image
+* ``POST /upload/image``           - source picture for image-to-image
 * ``POST /free``                   - unload models / free VRAM
 * ``GET  /system_stats``           - GPU name and VRAM
 * ``GET  /object_info/<node>``     - installed checkpoints
@@ -174,6 +175,22 @@ class ComfyUIClient:
         if response.status_code != 200 or not response.content:
             raise ComfyUIError("The generated image could not be downloaded.")
         return response.content
+
+    async def upload_image(self, data: bytes, filename: str) -> str:
+        """Put a source picture into ComfyUI's input folder; returns the name to load."""
+
+        files = {"image": (filename, data, "image/png")}
+        response = await self._request(
+            "POST", "/upload/image", files=files, data={"overwrite": "true", "type": "input"}
+        )
+        if response.status_code >= 400:
+            raise ComfyUIError("The source image could not be sent to the image model.")
+        info = response.json() or {}
+        name = str(info.get("name") or "")
+        if not name:
+            raise ComfyUIError("The image model did not accept the source image.")
+        subfolder = str(info.get("subfolder") or "")
+        return f"{subfolder}/{name}" if subfolder else name
 
     async def free_memory(self) -> None:
         await self._request("POST", "/free", json={"unload_models": True, "free_memory": True})

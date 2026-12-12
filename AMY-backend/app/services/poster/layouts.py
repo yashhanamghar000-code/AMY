@@ -25,6 +25,9 @@ LAYOUTS: dict[str, str] = {
     "left_panel": "Brand-colour panel on the left, image on the right",
     "centered": "Full image, darkened, centred headline",
     "top_banner": "Headline banner on top, image below",
+    "quote": "Large quote on brand colour, image faintly behind",
+    "stat": "Image on top, one big number with its label below",
+    "chart": "Headline panel plus a bar chart of your numbers",
 }
 
 LAYOUT_LABELS: dict[str, str] = {
@@ -32,6 +35,66 @@ LAYOUT_LABELS: dict[str, str] = {
     "left_panel": "Side panel",
     "centered": "Centred headline",
     "top_banner": "Top banner",
+    "quote": "Quote",
+    "stat": "Key number",
+    "chart": "Bar chart",
+}
+
+# Poster templates: a starting point (layout, style, badge, default texts and
+# where the background comes from). Everything stays editable afterwards.
+# background: "ai" = generated image, "brand" = brand-colour gradient (no GPU).
+TEMPLATES: dict[str, dict] = {
+    "quote": {
+        "label": "Quote",
+        "description": "A customer or leadership quote with the speaker's name.",
+        "layout": "quote", "style": "minimal", "background": "brand", "badge": "",
+        "fields": {"headline": "The quote", "subtitle": "Who said it (name, role)"},
+        "sample": {"headline": "We cut stockouts in half by planning every week.",
+                   "subtitle": "Operations lead, retail customer"},
+    },
+    "stat": {
+        "label": "Key number",
+        "description": "One number from your research, with its source.",
+        "layout": "stat", "style": "minimal", "background": "brand", "badge": "",
+        "fields": {"headline": "The number (e.g. 62%)", "subtitle": "What it means", "source": "Source"},
+        "sample": {"headline": "62%", "subtitle": "of teams review results every week",
+                   "source": "example.com"},
+    },
+    "chart": {
+        "label": "Chart",
+        "description": "Compare up to 6 numbers as a bar chart.",
+        "layout": "chart", "style": "minimal", "background": "brand", "badge": "",
+        "fields": {"headline": "Chart title", "subtitle": "One-line takeaway", "source": "Source"},
+        "sample": {"headline": "How often teams review results", "subtitle": "Weekly reviews lead.",
+                   "source": "example.com",
+                   "chart": [{"label": "Weekly", "value": 62}, {"label": "Monthly", "value": 41},
+                             {"label": "Quarterly", "value": 17}], "chart_unit": "%"},
+    },
+    "event": {
+        "label": "Event",
+        "description": "Webinar or event: date in the badge, register button.",
+        "layout": "top_banner", "style": "people", "background": "ai", "badge": "Webinar",
+        "fields": {"headline": "Event title", "badge": "Type and date (e.g. Webinar · 12 March)",
+                   "cta": "Button"},
+        "sample": {"headline": "Forecasting in practice: live Q&A", "badge": "Webinar · 12 March",
+                   "cta": "Register now"},
+    },
+    "hiring": {
+        "label": "We're hiring",
+        "description": "Job post: role, one line about the team, apply button.",
+        "layout": "left_panel", "style": "people", "background": "ai", "badge": "We're hiring",
+        "fields": {"headline": "Role", "subtitle": "Why join", "cta": "Button"},
+        "sample": {"headline": "Senior Data Analyst", "subtitle": "Help retailers plan smarter.",
+                   "cta": "Apply now", "badge": "We're hiring"},
+    },
+    "launch": {
+        "label": "Product launch",
+        "description": "New product or feature announcement.",
+        "layout": "centered", "style": "product", "background": "ai", "badge": "New",
+        "fields": {"headline": "Product name / promise", "subtitle": "What it does", "cta": "Button"},
+        "sample": {"headline": "Weekly forecasts, now built in",
+                   "subtitle": "See next week's demand per store.", "cta": "Learn more", "badge": "New"},
+    },
 }
 
 STYLES: dict[str, str] = {

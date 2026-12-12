@@ -112,6 +112,21 @@ Any other SDXL checkpoint also works with the `sdxl_standard` workflow
 (25 steps, slower): set `COMFYUI_CHECKPOINT=<file name>` and
 `COMFYUI_WORKFLOW=sdxl_standard`.
 
+### 3.3 Optional: "High quality" images and picture edits
+
+* **High quality** (Create page → Background: AI image → Image quality) runs
+  the `sdxl_standard` workflow (25 steps, about 4–6× slower) with
+  `COMFYUI_QUALITY_CHECKPOINT` (default `sd_xl_base_1.0.safetensors`, ~6.9 GB,
+  from <https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0>, into
+  the same `models/checkpoints` folder). SDXL base 1.0 is under the CreativeML
+  Open RAIL++-M licence (commercial use allowed, with use restrictions; read it).
+  Without the file, choosing High quality reports the model as not installed;
+  Fast keeps working. FLUX.1-schnell (Apache-2.0) is **not** supported yet: it
+  needs a different workflow and more than 8 GB of VRAM at full precision.
+* **Change the picture** uses `COMFYUI_EDIT_WORKFLOW=sdxl_img2img` with the
+  normal (Lightning) checkpoint: no extra download. It repaints the whole
+  picture a little (strength 0.3–0.8); there are no masks.
+
 ## 4. Connect AMY
 
 In `AMY-backend/.env` (copy from `.env.example` if you have none):

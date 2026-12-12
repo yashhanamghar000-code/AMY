@@ -21,6 +21,9 @@ COMPOSITION = {
     "left_panel": "main subject on the right side",
     "centered": "subject softly in the background, uncluttered centre",
     "top_banner": "main subject in the lower half",
+    "quote": "calm, soft, uncluttered background",
+    "stat": "main subject in the upper half",
+    "chart": "simple uncluttered background",
 }
 
 

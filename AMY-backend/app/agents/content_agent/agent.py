@@ -231,6 +231,7 @@ Keep the post suitable for LinkedIn.
                     "id": post_id,
                     "task_id": task_id,
                     "topic": topic,
+                    "research_id": (latest_research or {}).get("id"),
                     "status": "DRAFT",
                     **result.model_dump(),
                     "created_at": time.time(),

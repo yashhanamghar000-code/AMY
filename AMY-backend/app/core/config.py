@@ -179,6 +179,12 @@ class Settings(BaseSettings):
     comfyui_workflow: str = "sdxl_lightning"
     comfyui_workflow_dir: Path | None = None
     comfyui_timeout_seconds: float = 300.0
+    # "High quality" option: slower workflow + its checkpoint (must be installed in
+    # ComfyUI; check the model licence before commercial use - see LOCAL_AI_SETUP.md).
+    comfyui_quality_workflow: str = "sdxl_standard"
+    comfyui_quality_checkpoint: str = "sd_xl_base_1.0.safetensors"
+    # Image editing ("change X"): image-to-image template.
+    comfyui_edit_workflow: str = "sdxl_img2img"
     # Override the template's steps / CFG (blank = template default).
     image_steps: int | None = None
     image_cfg: float | None = None
@@ -272,6 +278,9 @@ class Settings(BaseSettings):
         "comfyui_base_url",
         "comfyui_checkpoint",
         "comfyui_workflow",
+        "comfyui_quality_workflow",
+        "comfyui_quality_checkpoint",
+        "comfyui_edit_workflow",
         mode="before",
     )
     @classmethod

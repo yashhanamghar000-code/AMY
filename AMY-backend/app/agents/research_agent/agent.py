@@ -108,6 +108,34 @@ RESEARCH_SCHEMA = {
 }
 
 
+MOCK_EVIDENCE = (
+    "Example data for demo mode (not real figures). In the example survey, 62% of {topic} "
+    "teams reviewed results weekly, 41% monthly and 17% quarterly. Teams that reviewed weekly "
+    "reported 3x faster reactions to change."
+)
+
+
+def _evidence(bundle, topic: str) -> list[dict[str, str]]:
+    if bundle is None:  # mock mode: clearly labelled example text
+        return [{
+            "url": "https://example.com/research/1",
+            "title": "Example source (demo data)",
+            "domain": "example.com",
+            "text": MOCK_EVIDENCE.format(topic=topic[:60]),
+        }]
+    items = []
+    for source in bundle.sources:
+        text = (source.content or source.snippet or "").strip()
+        if text:
+            items.append({
+                "url": source.url,
+                "title": source.title,
+                "domain": source.domain,
+                "text": text[:4000],
+            })
+    return items[:8]
+
+
 class ResearchAgent(BaseAgent):
     """
     AMY Research Agent.
@@ -339,6 +367,9 @@ Do not fabricate:
                 "task_id": task_id,
                 "topic": topic,
                 "result": result.model_dump(),
+                # Verbatim text of the pages that were read: numbers for
+                # charts are only ever taken from here (never from the model).
+                "evidence": _evidence(bundle, topic),
                 "created_at": time.time(),
                 "duration_ms": duration_ms,
             }

@@ -11,14 +11,65 @@ export interface RatioChoice extends Choice {
   size: [number, number];
 }
 
+export interface ChartItem {
+  label: string;
+  value: number;
+}
+
+/** A ready-made poster design (quote, key number, chart, event, hiring, launch). */
+export interface PosterTemplate extends Choice {
+  description: string;
+  layout: string;
+  style: string;
+  background: PosterBackground;
+  badge: string;
+  /** Which fields the template uses, with a hint for each. */
+  fields: Partial<Record<"headline" | "subtitle" | "cta" | "badge" | "source", string>>;
+}
+
+export type PosterBackground = "ai" | "brand" | "photo";
+export type ImageQuality = "fast" | "high";
+
 export interface CreativeOptions {
   ratios: RatioChoice[];
   layouts: Choice[];
   styles: Choice[];
+  templates?: PosterTemplate[];
+  backgrounds?: Choice[];
+  qualities?: Choice[];
+}
+
+/** Extra poster text used by templates. */
+export interface TemplateFields {
+  template?: string;
+  badge?: string;
+  source?: string;
+  chart?: ChartItem[];
+  chart_unit?: string;
+}
+
+/** A number found word for word in a page the research read. */
+export interface ResearchFigure {
+  value: string;
+  number: number;
+  unit: string;
+  sentence: string;
+  url: string;
+  domain: string;
+  title: string;
+}
+
+export interface FiguresResult {
+  research_topic: string | null;
+  figures: ResearchFigure[];
+  note: string;
 }
 
 /** Editable poster settings sent with a campaign or a new image. */
-export interface PosterSettings {
+export interface PosterSettings extends TemplateFields {
+  background?: PosterBackground;
+  background_asset_id?: string;
+  quality?: ImageQuality;
   aspect_ratio?: string;
   layout?: string;
   style?: string;
@@ -41,6 +92,12 @@ export interface PosterText {
   layout: string;
   ratio: string;
   style?: string;
+  template?: string | null;
+  background?: PosterBackground;
+  badge?: string;
+  source?: string;
+  chart?: ChartItem[];
+  chart_unit?: string;
 }
 
 /** A stored poster asset (GET /creative, POST /creative/posters/{id}/render). */

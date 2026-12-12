@@ -95,7 +95,15 @@ class MockImageProvider(ImageProvider):
         if options.progress:  # same "step x of y" events as the real model
             for step in range(1, 5):
                 await options.progress(step, 4)
-        draw_abstract_background(output_path, options.width, options.height, seed)
+        if options.source_image:  # "edit": shift the colours of the source a little
+            from PIL import Image, ImageEnhance, ImageOps
+
+            with Image.open(options.source_image) as source:
+                picture = ImageOps.fit(source.convert("RGB"), (options.width, options.height))
+            picture = ImageEnhance.Color(picture).enhance(1.0 + (options.denoise or 0.6))
+            picture.save(output_path, "PNG")
+        else:
+            draw_abstract_background(output_path, options.width, options.height, seed)
         return ImageResult(
             file_path=str(output_path),
             mime_type="image/png",

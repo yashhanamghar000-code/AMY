@@ -78,6 +78,9 @@ class FakeComfy:
                 self.bad_images -= 1
                 return httpx.Response(200, content=noise_png_bytes())
             return httpx.Response(200, content=png_bytes())
+        if path == "/upload/image":
+            self.uploads = getattr(self, "uploads", 0) + 1
+            return httpx.Response(200, json={"name": "amy-source.png", "subfolder": ""})
         if path == "/free":
             self.freed += 1
             return httpx.Response(200)
@@ -217,3 +220,36 @@ def test_parse_progress_messages():
     assert parse_progress(json.dumps({"type": "status", "data": {}}), "p1") is None
     assert parse_progress("not json", "p1") is None
     assert parse_progress(json.dumps({"type": "progress", "data": {"value": 1, "max": 0}}), None) is None
+
+
+async def test_high_quality_uses_the_quality_workflow_and_checkpoint(tmp_path):
+    fake = FakeComfy()
+    provider = make(fake, comfyui_quality_checkpoint="quality.safetensors")
+    await provider.generate_image(
+        "a lighthouse", tmp_path / "bg", ImageOptions(width=1024, height=1024, quality="high", steps=2, cfg=9)
+    )
+    graph = fake.prompts[0]
+    assert graph["4"]["inputs"]["ckpt_name"] == "quality.safetensors"
+    sampler = graph["3"]["inputs"]
+    assert sampler["steps"] > 4 and sampler["cfg"] > 1  # the quality template's own settings
+
+
+async def test_image_to_image_uploads_the_source_and_sets_denoise(tmp_path):
+    fake = FakeComfy()
+    source = tmp_path / "source.png"
+    source.write_bytes(png_bytes())
+    await make(fake).generate_image(
+        "evening scene", tmp_path / "bg",
+        ImageOptions(width=1024, height=1024, source_image=source, denoise=0.45),
+    )
+    assert fake.uploads == 1
+    graph = fake.prompts[0]
+    loaders = [n for n in graph.values() if n["class_type"] == "LoadImage"]
+    assert loaders and loaders[0]["inputs"]["image"] == "amy-source.png"
+    samplers = [n for n in graph.values() if n["class_type"] == "KSampler"]
+    assert samplers[0]["inputs"]["denoise"] == 0.45
+    assert samplers[0]["inputs"]["steps"] == 4  # copied from the fast workflow
+
+
+def test_img2img_workflow_is_available():
+    assert "sdxl_img2img" in ImageWorkflowManager().available()

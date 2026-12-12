@@ -61,6 +61,12 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | POST | `/content/{id}/review` | DRAFT → REVIEW | edit_posts |
 | POST | `/content/{id}/approve`, `/content/{id}/reject` | approve / request changes (→ DRAFT with note) | approve_posts |
 | GET/POST | `/creative`, `/creative/generate` | assets / `{post_id}` → image task | read / run_agents |
+| GET | `/creative/options` | ratios, layouts, styles, templates, backgrounds (ai/brand/photo), qualities (fast/high); no model names | read |
+| GET | `/creative/templates/{id}/preview` | 360 px PNG of the template in the workspace's colours | read |
+| GET | `/creative/figures?post_id=` | numbers found word for word in the research pages behind the post (value, sentence, source URL) or a note when there is no research text | read |
+| POST | `/creative/photos` (multipart `file`, `?post_id=`) | photo background (JPG/PNG/WebP ≤ 8 MB, ≥ 300 px, re-encoded) | edit_posts |
+| POST | `/creative/posters` `{post_id, template?, background: brand\|photo, background_asset_id?, badge?, source?, chart?[≤6], chart_unit?, …}` | poster made right away, no image model | edit_posts |
+| POST | `/creative/posters/{id}/edit` `{instruction, strength 0.3-0.8}` | img2img task: new picture, same texts (400 for brand-colour posters) | run_agents |
 | GET | `/content/tools/options` | tones and variation styles | read |
 | POST | `/content/{id}/variations` `{tone?}` | 3 rewrites (short, story, list); not saved | run_agents |
 | POST | `/content/{id}/rewrite` `{tone}` | the post in another tone; not saved | run_agents |

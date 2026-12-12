@@ -17,7 +17,8 @@ another model or graph, export it from ComfyUI in API format, wrap it like
 this and set ``COMFYUI_WORKFLOW=<file name>``. No Python change needed.
 
 Known parameters: checkpoint, positive, negative, width, height, seed,
-steps, cfg, filename_prefix. Unbound parameters are skipped.
+steps, cfg, filename_prefix; image-to-image also image, denoise,
+sampler_name, scheduler. Unbound parameters are skipped.
 """
 
 import copy

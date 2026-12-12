@@ -18,7 +18,7 @@ from app.agents.base_agent import BaseAgent
 from app.agents.brand import load_profile
 from app.agents.creative_agent.schemas import CreativeResult
 from app.repositories import get_store
-from app.services.image_service import PosterOptions, create_poster
+from app.services.image_service import PosterOptions, create_poster, edit_poster
 
 logger = logging.getLogger(__name__)
 
@@ -87,11 +87,29 @@ class CreativeAgent(BaseAgent):
             image_brief=input_data.get("image_brief"),
             negative_prompt=str(input_data.get("negative_prompt") or "")[:300],
             seed=_int_or_none(input_data.get("seed")),
+            template=input_data.get("template") or None,
+            badge=input_data.get("badge"),
+            source=input_data.get("source"),
+            chart=input_data.get("chart") or None,
+            chart_unit=input_data.get("chart_unit"),
+            background=input_data.get("background") or None,
+            background_asset_id=input_data.get("background_asset_id") or None,
+            quality=input_data.get("quality") or None,
         )
 
         try:
             profile = await load_profile()
-            asset = await create_poster(post, profile, options, progress)
+            if input_data.get("edit_asset_id"):
+                # "Change the picture" (image-to-image) on an existing poster.
+                poster = await get_store().get_asset(str(input_data["edit_asset_id"]))
+                if poster is None or poster.get("asset_type") != "poster":
+                    raise ValueError("Poster not found.")
+                asset = await edit_poster(
+                    poster, profile, str(input_data.get("instruction") or ""),
+                    float(input_data.get("strength") or 0.55), progress,
+                )
+            else:
+                asset = await create_poster(post, profile, options, progress)
 
             self.status = "COMPLETED"
             poster = asset.get("poster") or {}

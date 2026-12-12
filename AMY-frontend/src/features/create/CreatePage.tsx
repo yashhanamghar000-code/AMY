@@ -7,6 +7,7 @@ import { useCommandCenter } from "../../contexts/CommandCenterContext";
 import { editPost, getPost } from "../../services/api/content";
 import {
   assetUrl,
+  composePoster,
   generatePoster,
   getAsset,
   getCreativeOptions,
@@ -14,15 +15,28 @@ import {
   startCampaign,
 } from "../../services/api/creative";
 import type { Post } from "../../types/content";
-import type { CreativeOptions, CreativeResult, ModelStatus, PosterFormat, ResearchSummary } from "../../types/creative";
+import type {
+  AssetDetails,
+  ChartItem,
+  CreativeOptions,
+  CreativeResult,
+  ImageQuality,
+  ModelStatus,
+  PosterBackground,
+  PosterFormat,
+  PosterTemplate,
+  ResearchSummary,
+} from "../../types/creative";
 import { waitForTask } from "../../utils/waitForTask";
 import { applyEvent, overallPercent, startProgress, type CampaignProgress } from "./campaignProgress";
 import { readCampaignResult } from "./campaignResult";
 import { ModelStatusCard } from "./ModelStatusCard";
+import { BackgroundPicker, ChartEditor, PictureEdit, TemplateGallery } from "./PosterStudio";
 
 const LONG_TASK_MS = 15 * 60_000; // first run loads both models from disk
 
 interface PosterView {
+  /** Empty until the first poster for the post is made. */
   assetId: string;
   postId: string;
   headline: string;
@@ -30,7 +44,56 @@ interface PosterView {
   cta: string;
   layout: string;
   ratio: string;
+  template: string;
+  badge: string;
+  source: string;
+  chart: ChartItem[];
+  chartUnit: string;
+  /** Background of the stored poster (decides whether "Change picture" is offered). */
+  background: PosterBackground;
   version: number;
+}
+
+const DEFAULT_BACKGROUNDS = [{ id: "ai", label: "AI image" }];
+
+function blankView(postId: string, ratio: string, layout: string): PosterView {
+  return {
+    assetId: "",
+    postId,
+    headline: "",
+    subtitle: "",
+    cta: "",
+    layout,
+    ratio,
+    template: "",
+    badge: "",
+    source: "",
+    chart: [],
+    chartUnit: "",
+    background: "ai",
+    version: 0,
+  };
+}
+
+function viewFromAsset(asset: AssetDetails, postId: string, version = 0): PosterView | null {
+  const p = asset.poster;
+  if (asset.asset_type !== "poster" || !p) return null;
+  return {
+    assetId: asset.id,
+    postId: asset.post_id || postId,
+    headline: p.headline ?? "",
+    subtitle: p.subtitle ?? "",
+    cta: p.cta ?? "",
+    layout: p.layout ?? "bottom_band",
+    ratio: p.ratio ?? "1:1",
+    template: p.template ?? "",
+    badge: p.badge ?? "",
+    source: p.source ?? "",
+    chart: p.chart ?? [],
+    chartUnit: p.chart_unit ?? "",
+    background: p.background ?? "ai",
+    version,
+  };
 }
 
 function Select({
@@ -62,14 +125,23 @@ function Select({
 
 function posterView(result: CreativeResult, fallbackRatio: string, fallbackLayout: string): PosterView {
   return {
+    ...blankView(result.post_id, result.aspect_ratio ?? fallbackRatio, result.layout ?? fallbackLayout),
     assetId: result.asset_id,
-    postId: result.post_id,
     headline: result.headline ?? "",
     subtitle: result.subtitle ?? "",
     cta: result.cta ?? "",
-    layout: result.layout ?? fallbackLayout,
-    ratio: result.aspect_ratio ?? fallbackRatio,
-    version: 0,
+  };
+}
+
+/** Template-specific text for the API (empty values are left out). */
+function templateFields(view: PosterView) {
+  const chart = view.chart.filter((row) => row.label.trim());
+  return {
+    template: view.template || undefined,
+    badge: view.badge || undefined,
+    source: view.source || undefined,
+    chart: view.layout === "chart" ? chart : undefined,
+    chart_unit: view.chartUnit || undefined,
   };
 }
 
@@ -96,7 +168,10 @@ export function CreatePage() {
   const [research, setResearch] = useState<ResearchSummary | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [poster, setPoster] = useState<PosterView | null>(null);
-  const [busy, setBusy] = useState<"" | "post" | "render" | "image">("");
+  const [busy, setBusy] = useState<"" | "post" | "render" | "image" | "edit">("");
+  const [background, setBackground] = useState<PosterBackground>("ai");
+  const [quality, setQuality] = useState<ImageQuality>("fast");
+  const [photoId, setPhotoId] = useState("");
   const [notice, setNotice] = useState("");
 
   // Opened from Posts / the Playground chat: /create?post=<id> edits that post's poster.
@@ -114,18 +189,11 @@ export function CreatePage() {
         if (loaded.image_asset_id) {
           const asset = await getAsset(loaded.image_asset_id);
           if (cancelled) return;
-          if (asset.asset_type === "poster" && asset.poster) {
-            setPoster({
-              assetId: asset.id,
-              postId: loaded.id,
-              headline: asset.poster.headline ?? "",
-              subtitle: asset.poster.subtitle ?? "",
-              cta: asset.poster.cta ?? "",
-              layout: asset.poster.layout ?? "bottom_band",
-              ratio: asset.poster.ratio ?? "1:1",
-              version: 0,
-            });
-            if (asset.poster.style) setStyle(asset.poster.style);
+          const view = viewFromAsset(asset, loaded.id);
+          if (view) {
+            setPoster(view);
+            setBackground(view.background);
+            if (asset.poster?.style) setStyle(asset.poster.style);
           } else {
             setNotice("This post has an older image without editable text. Use “Create poster” to make one.");
           }
@@ -226,6 +294,7 @@ export function CreatePage() {
         cta: poster.cta,
         layout: poster.layout,
         ratio: poster.ratio,
+        ...templateFields(poster),
       });
       setPoster({ ...poster, assetId: asset.id, version: poster.version + 1 });
       setNotice("Poster updated.");
@@ -236,31 +305,52 @@ export function CreatePage() {
     }
   };
 
-  const newImage = async () => {
+  const showPoster = async (assetId: string, postId: string, version: number) => {
+    const view = viewFromAsset(await getAsset(assetId), postId, version);
+    if (view) setPoster(view);
+  };
+
+  /** A new poster: AI image (task on the GPU) or brand colours / own photo (instant). */
+  const makePoster = async () => {
     const postId = poster?.postId ?? post?.id;
     if (!postId) return;
-    const base = poster ?? { ratio, layout, headline: "", subtitle: "", cta: "", version: 0 };
+    const base = poster ?? blankView(postId, ratio, layout);
+    const settings = {
+      aspect_ratio: base.ratio,
+      layout: base.layout,
+      style,
+      headline: base.headline || undefined,
+      subtitle: base.subtitle || undefined,
+      cta: base.cta || undefined,
+      ...templateFields(base),
+    };
     setBusy("image");
-    setNotice("Creating a new image. This can take a minute…");
+    setNotice(background === "ai" ? "Creating a new image. This can take a minute…" : "");
     try {
-      const { task_id } = await generatePoster(postId, {
-        aspect_ratio: base.ratio,
-        layout: base.layout,
-        style,
-        headline: base.headline || undefined,
-        subtitle: base.subtitle || undefined,
-        cta: base.cta || undefined,
-        seed: Math.floor(Math.random() * 2_000_000_000),
-      });
-      const task = await waitForTask(task_id, LONG_TASK_MS);
-      if (task.status !== "COMPLETED") {
-        throw new Error(task.error || "The image could not be created.");
+      if (background === "ai") {
+        const { task_id } = await generatePoster(postId, {
+          ...settings,
+          background: "ai",
+          quality,
+          seed: Math.floor(Math.random() * 2_000_000_000),
+        });
+        const task = await waitForTask(task_id, LONG_TASK_MS);
+        if (task.status !== "COMPLETED") {
+          throw new Error(task.error || "The image could not be created.");
+        }
+        const result = (task.result as { agents?: { creative?: { result?: CreativeResult } } })?.agents?.creative
+          ?.result;
+        if (result?.asset_id) await showPoster(result.asset_id, postId, base.version + 1);
+        setNotice("New image created.");
+      } else {
+        const asset = await composePoster(postId, {
+          ...settings,
+          background,
+          background_asset_id: background === "photo" ? photoId : undefined,
+        });
+        await showPoster(asset.id, postId, base.version + 1);
+        setNotice("Poster created.");
       }
-      const result = (task.result as { agents?: { creative?: { result?: CreativeResult } } })?.agents?.creative?.result;
-      if (result?.asset_id) {
-        setPoster({ ...posterView(result, base.ratio, base.layout), version: base.version + 1 });
-      }
-      setNotice("New image created.");
     } catch (err) {
       setNotice("");
       setError(errorMessage(err));
@@ -269,12 +359,44 @@ export function CreatePage() {
     }
   };
 
+  const chooseTemplate = (template: PosterTemplate | null) => {
+    setPoster((current) => {
+      const base = current ?? blankView(post?.id ?? "", ratio, layout);
+      if (!template) return { ...base, template: "" };
+      // Fields the new template does not use are cleared (e.g. a source line on an event poster).
+      const usesBadge = template.fields.badge !== undefined || !!template.badge;
+      const chart = template.layout === "chart";
+      return {
+        ...base,
+        template: template.id,
+        layout: template.layout,
+        badge: usesBadge ? base.badge || template.badge : "",
+        source: template.fields.source !== undefined ? base.source : "",
+        chart: chart ? base.chart : [],
+        chartUnit: chart ? base.chartUnit || "%" : "",
+      };
+    });
+    if (template) {
+      setStyle(template.style);
+      setBackground(template.background);
+    }
+  };
+
   const changePoster = <K extends keyof PosterView>(key: K, value: PosterView[K]) =>
-    setPoster((current) => (current ? { ...current, [key]: value } : current));
+    setPoster((current) => {
+      const base = current ?? (post ? blankView(post.id, ratio, layout) : null);
+      return base ? { ...base, [key]: value } : current;
+    });
   const changePost = <K extends keyof Post>(key: K, value: Post[K]) =>
     setPost((current) => (current ? { ...current, [key]: value } : current));
 
   const percent = progress ? overallPercent(progress) : 0;
+  const draft = poster ?? (post ? blankView(post.id, ratio, layout) : null);
+  const template = options?.templates?.find((t) => t.id === draft?.template);
+  const hint = (field: "headline" | "subtitle" | "cta" | "badge" | "source", fallback: string) =>
+    template?.fields[field] ?? fallback;
+  const canMake = background === "ai" ? canRun : canEdit;
+  const photoMissing = background === "photo" && !photoId;
   const sources = research?.sources ?? [];
 
   return (
@@ -370,47 +492,122 @@ export function CreatePage() {
             </div>
           )}
 
-          {poster && (
+          {draft && (
             <div className="panel card">
               <h2>Poster</h2>
               <div className="poster-layout">
                 <figure className="poster-preview">
-                  <img
-                    key={`${poster.assetId}-${poster.version}`}
-                    src={assetUrl(poster.assetId, "png")}
-                    alt={`Poster: ${poster.headline}`}
-                  />
+                  {draft.assetId ? (
+                    <img
+                      key={`${draft.assetId}-${draft.version}`}
+                      src={assetUrl(draft.assetId, "png")}
+                      alt={`Poster: ${draft.headline}`}
+                    />
+                  ) : (
+                    <div className="poster-empty muted">No poster yet. Pick a template and background, then “Make poster”.</div>
+                  )}
                 </figure>
                 <div className="form">
-                  <TextField label="Headline" value={poster.headline} onChange={(v) => changePoster("headline", v)} maxLength={140} disabled={!canEdit || !!busy} />
-                  <TextField label="Subtitle" value={poster.subtitle} onChange={(v) => changePoster("subtitle", v)} maxLength={220} disabled={!canEdit || !!busy} />
-                  <TextField label="Button text" value={poster.cta} onChange={(v) => changePoster("cta", v)} maxLength={40} disabled={!canEdit || !!busy} />
+                  {options?.templates && (
+                    <TemplateGallery
+                      templates={options.templates}
+                      value={draft.template}
+                      onChange={chooseTemplate}
+                      disabled={!canEdit || !!busy}
+                    />
+                  )}
+                  {template && <p className="field-hint">{template.description}</p>}
+                  <TextField label={hint("headline", "Headline")} value={draft.headline} onChange={(v) => changePoster("headline", v)} maxLength={140} disabled={!canEdit || !!busy} />
+                  <TextField label={hint("subtitle", "Subtitle")} value={draft.subtitle} onChange={(v) => changePoster("subtitle", v)} maxLength={220} disabled={!canEdit || !!busy} />
+                  <TextField label={hint("cta", "Button text")} value={draft.cta} onChange={(v) => changePoster("cta", v)} maxLength={40} disabled={!canEdit || !!busy} />
+                  {(template?.fields.badge !== undefined || draft.badge) && (
+                    <TextField label={hint("badge", "Badge")} value={draft.badge} onChange={(v) => changePoster("badge", v)} maxLength={40} disabled={!canEdit || !!busy} />
+                  )}
+                  {(template?.fields.source !== undefined || draft.source) && (
+                    <TextField
+                      label={hint("source", "Source")}
+                      value={draft.source}
+                      onChange={(v) => changePoster("source", v)}
+                      maxLength={120}
+                      hint="Shown on the poster. Leave empty for your own numbers (“your data”)."
+                      disabled={!canEdit || !!busy}
+                    />
+                  )}
+                  {(draft.layout === "chart" || draft.layout === "stat") && (
+                    <ChartEditor
+                      rows={draft.chart}
+                      unit={draft.chartUnit}
+                      postId={draft.postId}
+                      onRows={(rows) => changePoster("chart", rows)}
+                      onUnit={(unit) => changePoster("chartUnit", unit)}
+                      onUseFigure={
+                        draft.layout === "stat"
+                          ? (figure) => {
+                              changePoster("headline", figure.value);
+                              changePoster("source", figure.domain);
+                            }
+                          : undefined
+                      }
+                      disabled={!canEdit || !!busy}
+                    />
+                  )}
                   {options && (
                     <div className="form-row">
-                      <Select label="Size" value={poster.ratio} onChange={(v) => changePoster("ratio", v)} options={options.ratios} disabled={!canEdit || !!busy} />
-                      <Select label="Layout" value={poster.layout} onChange={(v) => changePoster("layout", v)} options={options.layouts} disabled={!canEdit || !!busy} />
+                      <Select label="Size" value={draft.ratio} onChange={(v) => changePoster("ratio", v)} options={options.ratios} disabled={!canEdit || !!busy} />
+                      <Select label="Layout" value={draft.layout} onChange={(v) => changePoster("layout", v)} options={options.layouts} disabled={!canEdit || !!busy} />
                     </div>
                   )}
-                  {canEdit && (
+                  {canEdit && draft.assetId && (
                     <div className="form-actions wrap">
                       <button className="btn btn-primary" type="button" onClick={() => void applyPoster()} disabled={!!busy}>
                         {busy === "render" ? "Updating…" : "Update poster"}
                       </button>
-                      {canRun && (
-                        <button className="btn" type="button" onClick={() => void newImage()} disabled={!!busy}>
-                          {busy === "image" ? "Creating image…" : "New image"}
-                        </button>
-                      )}
                     </div>
                   )}
-                  <div className="downloads">
-                    <span className="field-label">Download</span>
-                    {(["png", "jpg", "svg"] as PosterFormat[]).map((fmt) => (
-                      <a key={fmt} className="btn btn-small" href={assetUrl(poster.assetId, fmt, true)} download>
-                        {fmt.toUpperCase()}
-                      </a>
-                    ))}
-                  </div>
+                  {(canEdit || canRun) && (
+                    <div className="poster-make">
+                      <BackgroundPicker
+                        backgrounds={options?.backgrounds ?? DEFAULT_BACKGROUNDS}
+                        qualities={options?.qualities ?? []}
+                        value={background}
+                        quality={quality}
+                        photoId={photoId}
+                        postId={draft.postId}
+                        onChange={setBackground}
+                        onQuality={setQuality}
+                        onPhoto={setPhotoId}
+                        disabled={!canEdit || !!busy}
+                      />
+                      <div className="form-actions wrap">
+                        <button
+                          className="btn"
+                          type="button"
+                          onClick={() => void makePoster()}
+                          disabled={!canMake || !!busy || photoMissing || (background === "ai" && modelsDown)}
+                        >
+                          {busy === "image" ? "Making poster…" : draft.assetId ? "Make new poster" : "Make poster"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {canRun && draft.assetId && draft.background !== "brand" && (
+                    <PictureEdit
+                      assetId={draft.assetId}
+                      disabled={!!busy && busy !== "edit"}
+                      onBusy={(working) => setBusy(working ? "edit" : "")}
+                      onDone={(assetId) => void showPoster(assetId, draft.postId, draft.version + 1)}
+                    />
+                  )}
+                  {draft.assetId && (
+                    <div className="downloads">
+                      <span className="field-label">Download</span>
+                      {(["png", "jpg", "svg"] as PosterFormat[]).map((fmt) => (
+                        <a key={fmt} className="btn btn-small" href={assetUrl(draft.assetId, fmt, true)} download>
+                          {fmt.toUpperCase()}
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -434,11 +631,6 @@ export function CreatePage() {
                   <button className="btn btn-primary" type="button" onClick={() => void savePost()} disabled={!!busy}>
                     {busy === "post" ? "Saving…" : "Save post"}
                   </button>
-                  {!poster && canRun && (
-                    <button className="btn" type="button" onClick={() => void newImage()} disabled={!!busy || modelsDown}>
-                      {busy === "image" ? "Creating poster…" : "Create poster"}
-                    </button>
-                  )}
                 </div>
               )}
             </div>

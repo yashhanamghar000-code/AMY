@@ -89,3 +89,14 @@ def test_image_brief_loses_text_requests_but_keeps_the_scene():
     assert prompt.positive.startswith("a lighthouse at dawn, cinematic photograph")
     assert "no text" in prompt.positive
     assert "typography" in prompt.negative and "logo" in prompt.negative
+
+
+def test_fit_text_shrinks_instead_of_cutting_long_words():
+    from app.services.poster.poster_composer import fit_text
+
+    fnt, lines, _ = fit_text(
+        "How often teams review forecasts", "bold", max_width=300, max_height=1000, max_lines=6,
+        start=90, minimum=20,
+    )
+    assert not any("…" in line for line in lines)
+    assert all(fnt.getlength(line) <= 300 for line in lines)

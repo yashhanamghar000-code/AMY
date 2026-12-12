@@ -3,10 +3,12 @@ import type {
   AssetDetails,
   CampaignInput,
   CreativeOptions,
+  FiguresResult,
   ModelStatus,
   PosterAsset,
   PosterFormat,
   PosterSettings,
+  TemplateFields,
 } from "../../types/creative";
 import { apiRequest, getApiWorkspace } from "./client";
 
@@ -30,12 +32,42 @@ export const generatePoster = (postId: string, settings: PosterSettings & { imag
 /** Change text / layout / ratio of a poster without generating a new image (fast, CPU only). */
 export const renderPoster = (
   assetId: string,
-  changes: { headline?: string; subtitle?: string; cta?: string; layout?: string; ratio?: string }
+  changes: TemplateFields & { headline?: string; subtitle?: string; cta?: string; layout?: string; ratio?: string }
 ) =>
   apiRequest<PosterAsset>(`/creative/posters/${encodeURIComponent(assetId)}/render`, {
     method: "POST",
     body: changes,
   });
+
+/** Poster on brand colours or an uploaded photo, made right away (no image model). */
+export const composePoster = (postId: string, settings: PosterSettings) =>
+  apiRequest<PosterAsset>("/creative/posters", { method: "POST", body: { post_id: postId, ...settings } });
+
+/** "Change the picture" with words (image-to-image). Texts stay; runs as a task. */
+export const editPosterPicture = (assetId: string, instruction: string, strength: number) =>
+  apiRequest<{ task_id: string }>(`/creative/posters/${encodeURIComponent(assetId)}/edit`, {
+    method: "POST",
+    body: { instruction, strength },
+  });
+
+/** Upload a photo to use as a poster background. */
+export function uploadPhoto(file: File, postId?: string) {
+  const form = new FormData();
+  form.append("file", file);
+  const query = postId ? `?post_id=${encodeURIComponent(postId)}` : "";
+  return apiRequest<AssetDetails>(`/creative/photos${query}`, { method: "POST", body: form, timeoutMs: 60_000 });
+}
+
+/** Numbers found word for word in the research behind a post. */
+export const getResearchFigures = (postId?: string) =>
+  apiRequest<FiguresResult>(`/creative/figures${postId ? `?post_id=${encodeURIComponent(postId)}` : ""}`);
+
+/** Preview picture of a template in this workspace's brand colours. */
+export function templatePreviewUrl(templateId: string): string {
+  const workspace = getApiWorkspace();
+  const query = workspace ? `?workspace=${encodeURIComponent(workspace)}` : "";
+  return `${env.apiBaseUrl}/creative/templates/${encodeURIComponent(templateId)}/preview${query}`;
+}
 
 /** URL of an asset file (works in <img src> and download links: the session cookie authenticates it). */
 export function assetUrl(assetId: string, format?: PosterFormat | "pdf", download = false, page?: number): string {

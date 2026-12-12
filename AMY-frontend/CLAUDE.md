@@ -42,6 +42,8 @@ npm run build       # typecheck + vite build → dist/
 * Create page (`features/create/`): campaign progress comes only from real
   `agent.*`/`task.*` events of that task (`campaignProgress.ts`); poster edits use
   `renderPoster` (no new image), files via `assetUrl(id, format, download)`.
+  Templates/backgrounds/charts/picture edits live in `PosterStudio.tsx`; chart numbers from research
+  only via `getResearchFigures` (found word for word), never invented.
 * Handle both backend error shapes through `ApiError` (already done by the client).
 * Use the design tokens (`var(--accent)`, `--surface`, `--radius` …) in `styles/global.css`; no new colours inline.
   Shared classes: `panel card`, `btn btn-primary`, `badge-*`, `field`, `notice`, playground `fp` floating panels.

@@ -66,6 +66,11 @@ class ImageOptions:
     steps: int | None = None
     cfg: float | None = None
     style: str | None = None
+    #: "fast" (default workflow) | "high" (COMFYUI_QUALITY_WORKFLOW, slower)
+    quality: str | None = None
+    #: image-to-image: start from this picture ("change X"), keep ``1 - denoise`` of it
+    source_image: Path | None = None
+    denoise: float | None = None
     #: optional ``await progress(step, total)`` while the image is painted
     progress: "ImageProgress | None" = field(default=None, compare=False, repr=False)
 
