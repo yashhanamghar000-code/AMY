@@ -57,7 +57,7 @@
     <section class="hero">
       <canvas class="hero-pixels" aria-hidden="true"></canvas>
       <!-- Drop your video at assets/video/hero.mp4 (and optional hero.webm). The poster image shows until it loads. -->
-      <video class="hero-video" autoplay muted loop playsinline preload="metadata" poster="/assets/images/hero-poster.jpg" aria-hidden="true">
+      <video class="hero-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true">
         <source src="/assets/video/hero.webm" type="video/webm" />
         <source src="/assets/video/hero.mp4" type="video/mp4" />
       </video>
@@ -84,6 +84,12 @@
           </div>
         </div>
       </div>
+
+      <!-- Real screenshot of the AMY app: the pixel office while agents work on a task -->
+      <figure class="hero-shot">
+        <div class="hero-shot-bar"><i></i><i></i><i></i><span>app.aamy.online</span></div>
+        <img src="/assets/images/showcase-1.jpg" width="1600" height="1000" alt="The AMY app: pixel office where the research, content and image agents work on a LinkedIn post while AMY supervises" />
+      </figure>
     </section>
 
     <!-- ===================== STRIP ===================== -->
@@ -161,29 +167,29 @@
     <section class="section" id="showcase">
       <p class="kicker">// showcase</p>
       <h2>See AMY at work</h2>
-      <p class="sub">The command center, the pixel office, and posters AMY designed.</p>
+      <p class="sub">Real screens from the AMY app — the pixel office, the Create page, posters, posts and the calendar.</p>
 
       <!-- Put your screenshots in assets/images/ with these names (any missing one shows a pixel placeholder). -->
       <div class="gallery">
         <figure class="shot shot-wide">
           <img src="/assets/images/showcase-1.jpg" alt="AMY pixel office with agents at work" loading="lazy" />
-          <figcaption>Pixel office — agents working live</figcaption>
+          <figcaption>Pixel office — research &amp; content done, image agent painting the poster</figcaption>
         </figure>
         <figure class="shot">
-          <img src="/assets/images/showcase-2.jpg" alt="Create page: research to post to poster" loading="lazy" />
+          <img src="/assets/images/showcase-2.jpg" alt="Create page: topic researched, post written and poster designed, with poster templates" loading="lazy" />
           <figcaption>Create — research → post → poster</figcaption>
         </figure>
-        <figure class="shot">
-          <img src="/assets/images/showcase-3.jpg" alt="Branded LinkedIn poster made by AMY" loading="lazy" />
+        <figure class="shot shot-contain">
+          <img src="/assets/images/showcase-3.jpg" alt="Branded LinkedIn poster designed by AMY" loading="lazy" />
           <figcaption>Branded posters in LinkedIn sizes</figcaption>
         </figure>
         <figure class="shot">
-          <img src="/assets/images/showcase-4.jpg" alt="Content calendar with scheduled posts" loading="lazy" />
+          <img src="/assets/images/showcase-4.jpg" alt="Calendar with three approved posts scheduled" loading="lazy" />
           <figcaption>Calendar &amp; scheduling</figcaption>
         </figure>
         <figure class="shot">
-          <img src="/assets/images/showcase-5.jpg" alt="Approval screen on mobile" loading="lazy" />
-          <figcaption>Approve from your phone</figcaption>
+          <img src="/assets/images/showcase-5.jpg" alt="Posts page: drafts and scheduled posts with the post editor" loading="lazy" />
+          <figcaption>Review, edit &amp; approve every post</figcaption>
         </figure>
       </div>
 
