@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMY — your AI LinkedIn marketing team</title>
+  <meta name="description" content="AMY is an AI marketing team for your company's LinkedIn: research, write, design and publish posts with specialist agents and a human approval step." />
+  <meta name="theme-color" content="#050912" />
+  <meta property="og:title" content="AMY — your AI LinkedIn marketing team" />
+  <meta property="og:description" content="Research, write, design and publish LinkedIn posts with AI agents. You approve every post." />
+  <meta property="og:url" content="https://aamy.online/" />
+  <meta property="og:image" content="https://aamy.online/assets/images/og-cover.jpg" />
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/site.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- ===================== NAV ===================== -->
+  <header class="nav" id="top">
+    <a class="brand" href="/" aria-label="AMY home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">AMY</span>
+      <span class="brand-tag">// ai marketing team</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#agents">Agents</a>
+      <a href="#how">How it works</a>
+      <a href="#showcase">Showcase</a>
+      <a href="#privacy">Private AI</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-cta">
+      <!-- Login lives on the app. Change APP URL here and in the other links if the subdomain changes. -->
+      <a class="btn btn-ghost" href="https://app.aamy.online/login">Log in</a>
+      <a class="btn btn-primary" href="https://app.aamy.online/signup">Get started</a>
+    </div>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <a href="#agents">Agents</a>
+    <a href="#how">How it works</a>
+    <a href="#showcase">Showcase</a>
+    <a href="#privacy">Private AI</a>
+    <a href="#faq">FAQ</a>
+    <a class="btn btn-ghost" href="https://app.aamy.online/login">Log in</a>
+    <a class="btn btn-primary" href="https://app.aamy.online/signup">Get started</a>
+  </div>
+
+  <main id="main">
+    <!-- ===================== HERO ===================== -->
+    <section class="hero">
+      <canvas class="hero-pixels" aria-hidden="true"></canvas>
+      <!-- Drop your video at assets/video/hero.mp4 (and optional hero.webm). The poster image shows until it loads. -->
+      <video class="hero-video" autoplay muted loop playsinline preload="metadata" poster="/assets/images/hero-poster.jpg" aria-hidden="true">
+        <source src="/assets/video/hero.webm" type="video/webm" />
+        <source src="/assets/video/hero.mp4" type="video/mp4" />
+      </video>
+      <div class="hero-shade" aria-hidden="true"></div>
+
+      <div class="hero-inner">
+        <p class="eyebrow"><span class="dot"></span> AMY · v0.3 · now online</p>
+        <h1>Your company's<br /><span class="glow">AI LinkedIn team</span></h1>
+        <p class="lead">
+          Tell AMY what you want — <em>"Research AI agent trends and write a post"</em> —
+          and six specialist agents research, write, design and schedule it.
+          You approve every post before it goes live.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="https://app.aamy.online/signup">Start free</a>
+          <a class="btn btn-ghost btn-lg" href="https://app.aamy.online/login">Log in to your workspace →</a>
+        </div>
+
+        <div class="terminal" aria-label="Example command">
+          <div class="terminal-bar"><i></i><i></i><i></i><span>amy://command-center</span></div>
+          <div class="terminal-body">
+            <p><span class="prompt">you&gt;</span> <span class="typed" data-lines='["Write a LinkedIn post about workflow automation","Research what our competitors posted this week","Make a carousel from our latest blog","Schedule 3 posts for next week"]'></span><span class="caret"></span></p>
+            <p class="log"><span class="ok">●</span> research → content → creative → <span class="warn">waiting for your approval</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== STRIP ===================== -->
+    <section class="strip" aria-label="Highlights">
+      <div><b>6</b><span>specialist agents</span></div>
+      <div><b>100%</b><span>human-approved posts</span></div>
+      <div><b>0</b><span>AI API keys needed</span></div>
+      <div><b>∞</b><span>companies &amp; teams</span></div>
+    </section>
+
+    <!-- ===================== AGENTS ===================== -->
+    <section class="section" id="agents">
+      <p class="kicker">// the team</p>
+      <h2>Six agents. One marketing team.</h2>
+      <p class="sub">Each command is routed to the agents it needs. Watch them work live in AMY's pixel office.</p>
+
+      <div class="grid agents">
+        <article class="card agent" style="--c:#38bdf8">
+          <div class="sprite" aria-hidden="true"></div>
+          <h3>Research</h3>
+          <p>Searches the web for trends, news and facts in your industry and cites its sources.</p>
+        </article>
+        <article class="card agent" style="--c:#a78bfa">
+          <div class="sprite" aria-hidden="true"></div>
+          <h3>Competitor</h3>
+          <p>Tracks what competitors publish and finds angles they are missing.</p>
+        </article>
+        <article class="card agent" style="--c:#fbbf24">
+          <div class="sprite" aria-hidden="true"></div>
+          <h3>Keyword</h3>
+          <p>Picks the hashtags and keywords your audience actually searches for.</p>
+        </article>
+        <article class="card agent" style="--c:#4ade80">
+          <div class="sprite" aria-hidden="true"></div>
+          <h3>Content</h3>
+          <p>Writes posts in your brand voice, built on your content pillars.</p>
+        </article>
+        <article class="card agent" style="--c:#f472b6">
+          <div class="sprite" aria-hidden="true"></div>
+          <h3>Creative</h3>
+          <p>Designs branded posters and carousels in LinkedIn sizes — PNG, JPG or SVG.</p>
+        </article>
+        <article class="card agent" style="--c:#22d3ee">
+          <div class="sprite" aria-hidden="true"></div>
+          <h3>LinkedIn</h3>
+          <p>Publishes or schedules the approved post on your company's own LinkedIn.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================== HOW ===================== -->
+    <section class="section" id="how">
+      <p class="kicker">// how it works</p>
+      <h2>From idea to published in minutes</h2>
+      <ol class="steps">
+        <li class="card">
+          <span class="step-no">01</span>
+          <h3>Describe your company once</h3>
+          <p>A short onboarding: who you are, your audience, brand voice and content pillars. Invite your team.</p>
+        </li>
+        <li class="card">
+          <span class="step-no">02</span>
+          <h3>Type or say what you want</h3>
+          <p>Plain language commands. AMY plans the work and hands it to the right agents.</p>
+        </li>
+        <li class="card">
+          <span class="step-no">03</span>
+          <h3>Review, approve, publish</h3>
+          <p>Edit the draft and the poster, approve it (or send a link to a client), then publish or schedule.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ===================== SHOWCASE ===================== -->
+    <section class="section" id="showcase">
+      <p class="kicker">// showcase</p>
+      <h2>See AMY at work</h2>
+      <p class="sub">The command center, the pixel office, and posters AMY designed.</p>
+
+      <!-- Put your screenshots in assets/images/ with these names (any missing one shows a pixel placeholder). -->
+      <div class="gallery">
+        <figure class="shot shot-wide">
+          <img src="/assets/images/showcase-1.jpg" alt="AMY pixel office with agents at work" loading="lazy" />
+          <figcaption>Pixel office — agents working live</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="/assets/images/showcase-2.jpg" alt="Create page: research to post to poster" loading="lazy" />
+          <figcaption>Create — research → post → poster</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="/assets/images/showcase-3.jpg" alt="Branded LinkedIn poster made by AMY" loading="lazy" />
+          <figcaption>Branded posters in LinkedIn sizes</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="/assets/images/showcase-4.jpg" alt="Content calendar with scheduled posts" loading="lazy" />
+          <figcaption>Calendar &amp; scheduling</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="/assets/images/showcase-5.jpg" alt="Approval screen on mobile" loading="lazy" />
+          <figcaption>Approve from your phone</figcaption>
+        </figure>
+      </div>
+
+      <!-- Optional demo video: assets/video/demo.mp4 -->
+      <div class="demo card">
+        <video controls preload="none" poster="/assets/images/demo-poster.jpg">
+          <source src="/assets/video/demo.mp4" type="video/mp4" />
+        </video>
+        <div class="demo-fallback"><span class="play">▶</span><p>Product demo</p></div>
+      </div>
+    </section>
+
+    <!-- ===================== PRIVACY ===================== -->
+    <section class="section split" id="privacy">
+      <div>
+        <p class="kicker">// private ai</p>
+        <h2>Your data stays yours</h2>
+        <p class="sub">AMY runs its AI models on its own GPU servers. Your company profile, drafts and images are never sent to a third-party AI service.</p>
+        <ul class="ticks">
+          <li>Separate workspace for every company</li>
+          <li>Roles: owner, admin, editor, viewer</li>
+          <li>Every action recorded in an audit log</li>
+          <li>Nothing is published without approval</li>
+        </ul>
+      </div>
+      <div class="card panel" aria-hidden="true">
+        <div class="panel-row"><span>workspace</span><b>acme-inc</b></div>
+        <div class="panel-row"><span>linkedin</span><b class="ok">connected</b></div>
+        <div class="panel-row"><span>text model</span><b class="ok">ready · local</b></div>
+        <div class="panel-row"><span>image model</span><b class="ok">ready · local</b></div>
+        <div class="panel-row"><span>pending approval</span><b class="warn">2 posts</b></div>
+        <div class="bar"><i style="width:68%"></i></div>
+      </div>
+    </section>
+
+    <!-- ===================== FAQ ===================== -->
+    <section class="section" id="faq">
+      <p class="kicker">// faq</p>
+      <h2>Questions</h2>
+      <div class="faq">
+        <details class="card"><summary>Where do I log in?</summary><p>At <a href="https://app.aamy.online/login">app.aamy.online</a>. The "Log in" button at the top of this page takes you there.</p></details>
+        <details class="card"><summary>Does AMY post without asking me?</summary><p>No. Every post waits for a human approval. You can also send a review link to a client.</p></details>
+        <details class="card"><summary>Can my whole team use it?</summary><p>Yes. Invite teammates to your workspace and give each one a role. Agencies can run several company workspaces.</p></details>
+        <details class="card"><summary>Do I need an OpenAI or other AI account?</summary><p>No. AMY's models run on AMY's own servers — you only connect your LinkedIn account.</p></details>
+      </div>
+    </section>
+
+    <!-- ===================== CTA ===================== -->
+    <section class="cta">
+      <h2>Put your LinkedIn on autopilot — <span class="glow">with you in control.</span></h2>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="https://app.aamy.online/signup">Create your workspace</a>
+        <a class="btn btn-ghost btn-lg" href="https://app.aamy.online/login">Log in</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">AMY</span></div>
+    <p class="dim">© <span id="year">2026</span> AMY · aamy.online</p>
+    <nav aria-label="Footer">
+      <a href="https://app.aamy.online/login">Log in</a>
+      <a href="https://app.aamy.online/signup">Sign up</a>
+      <a href="#top">Back to top ↑</a>
+    </nav>
+  </footer>
+
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>

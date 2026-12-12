@@ -32,7 +32,8 @@ on LinkedIn.
 AMI/  (this repository)
 ├── AMY-backend/      FastAPI API, agents, provider-independent AI layer
 ├── AMY-frontend/     React + TypeScript command center
-├── AMY-Deployment/   Docker, docker compose, nginx, Jenkins, environments
+├── AMY-Deployment/   Docker, docker compose, nginx, Caddy, Jenkins, environments
+├── AMY-website/      Static marketing site for aamy.online (login → app.aamy.online)
 ├── AMY-A&D/          Analysis & design: audit, HLD/LLD, ADRs, plans
 └── .github/          CI workflows
 ```

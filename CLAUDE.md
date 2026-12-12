@@ -14,6 +14,7 @@ Never hardcode a company: brand data comes from the workspace's profile.
 | `AMY-frontend/` | React 19 + TS + Vite command center | `AMY-frontend/CLAUDE.md` |
 | `AMY-Deployment/` | Docker, compose, nginx, Jenkins, environments | `AMY-Deployment/CLAUDE.md` |
 | `AMY-A&D/` | Analysis & design: audit, HLD/LLD, ADRs, plans | `AMY-A&D/CLAUDE.md` |
+| `AMY-website/` | Static marketing site (aamy.online), links to app.aamy.online | `AMY-website/README.md` |
 | `.github/workflows/` | CI (must stay at root) | — |
 
 Quote `"AMY-A&D"` in shell commands (`&`).

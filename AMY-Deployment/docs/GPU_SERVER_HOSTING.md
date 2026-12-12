@@ -71,19 +71,38 @@ The backend applies database migrations on start.
 Keep **one** `worker` on a one-GPU server (do not `--scale worker=…`): AI jobs
 then run one at a time and never fight over GPU memory.
 
-## 5. HTTPS in front
+## 5. HTTPS in front (aamy.online + app.aamy.online)
 
-Run a TLS proxy on the host that forwards to `127.0.0.1:8080`. With Caddy
-(automatic Let's Encrypt certificates), `/etc/caddy/Caddyfile`:
+Two addresses on the same server:
 
-```
-amy.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
-```
+| Address | Serves |
+|---|---|
+| `https://aamy.online` (and `www.`) | marketing website, `AMY-website/` (static files) |
+| `https://app.aamy.online` | the AMY app (login, workspace, API, `/ws`) |
 
-WebSockets (`/ws`) pass through Caddy unchanged. Then set `COOKIE_SECURE=true`
-(already in the template).
+1. **DNS** (at your domain registrar): `A` records for `aamy.online`,
+   `www.aamy.online` and `app.aamy.online` → the server's public IP.
+2. **Caddy** (automatic Let's Encrypt certificates):
+   ```bash
+   sudo apt install -y caddy rsync
+   sudo cp AMY-Deployment/caddy/Caddyfile /etc/caddy/Caddyfile
+   sudo AMY-Deployment/scripts/deploy-website.sh      # copies AMY-website/ → /var/www/aamy.online
+   sudo systemctl reload caddy
+   ```
+   Re-run `deploy-website.sh` after every website change (`git pull` first).
+3. **App `.env`** (`AMY-Deployment/environments/gpu/.env`) — the app lives on the subdomain:
+   ```
+   PUBLIC_APP_URL=https://app.aamy.online
+   CORS_ORIGINS=https://app.aamy.online
+   COOKIE_SECURE=true
+   LINKEDIN_REDIRECT_URI=https://app.aamy.online/api/v1/linkedin/oauth/callback
+   GOOGLE_REDIRECT_URI=https://app.aamy.online/api/v1/auth/google/callback
+   ```
+   Register the same two redirect URIs in the LinkedIn and Google developer
+   consoles, then restart with the `up -d` command from step 4.
+
+WebSockets (`/ws`) pass through Caddy unchanged. The website's Log in button
+opens `https://app.aamy.online/login`; `aamy.online/login` also redirects there.
 
 ## 6. Check it
 
