@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from sqlalchemy import delete, func, select, update
 
+from app.core.tenancy import current_brand_id
 from app.db.models import CompanyProfile, Record
 from app.db.session import session_scope
 from app.repositories.company_profile import normalize_profile
@@ -36,6 +37,9 @@ WATCH = "watch"
 COMPETITOR_REPORT = "competitor_report"
 TREND_SCAN = "trend_scan"
 EXPERIMENT = "experiment"
+BRAND = "brand"
+APPROVAL_LINK = "approval_link"
+COMMENT = "comment"
 
 # Kinds whose ``due_at`` column mirrors a field of the document (used by the scheduler).
 DUE_FIELDS = {SCHEDULED_POST: "scheduled_at", RECURRING: "next_run_at"}
@@ -273,6 +277,47 @@ class WorkspaceStore:
     async def delete_experiment(self, experiment_id: str) -> bool:
         return await self._delete(EXPERIMENT, experiment_id)
 
+    async def add_brand(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(BRAND, item)
+
+    async def list_brands(self, limit: int = 50) -> list[dict[str, Any]]:
+        return await self._list(BRAND, limit=limit)
+
+    async def get_brand(self, brand_id: str) -> dict[str, Any] | None:
+        return await self._get(BRAND, brand_id)
+
+    async def update_brand(self, brand_id: str, **updates: Any) -> dict[str, Any] | None:
+        return await self._update(BRAND, brand_id, updates)
+
+    async def delete_brand(self, brand_id: str) -> bool:
+        return await self._delete(BRAND, brand_id)
+
+    async def add_approval_link(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(APPROVAL_LINK, item)
+
+    async def list_approval_links(self, limit: int = 500) -> list[dict[str, Any]]:
+        return await self._list(APPROVAL_LINK, limit=limit)
+
+    async def update_approval_link(
+        self, link_id: str, expected_status: set[str] | None = None, **updates: Any
+    ) -> dict[str, Any] | None:
+        return await self._update(APPROVAL_LINK, link_id, updates, expected_status=expected_status)
+
+    async def add_comment(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(COMMENT, item)
+
+    async def list_comments(self, limit: int = 500) -> list[dict[str, Any]]:
+        return await self._list(COMMENT, limit=limit)
+
+    async def get_comment(self, comment_id: str) -> dict[str, Any] | None:
+        return await self._get(COMMENT, comment_id)
+
+    async def update_comment(self, comment_id: str, **updates: Any) -> dict[str, Any] | None:
+        return await self._update(COMMENT, comment_id, updates)
+
+    async def delete_comment(self, comment_id: str) -> bool:
+        return await self._delete(COMMENT, comment_id)
+
     async def add_competitor_report(self, item: dict[str, Any]) -> dict[str, Any]:
         return await self._add(COMPETITOR_REPORT, item)
 
@@ -318,7 +363,12 @@ class WorkspaceStore:
     # ------------------------------------------------------------------
 
     async def add_asset(self, asset: dict[str, Any]) -> dict[str, Any]:
-        return await self._add(ASSET, asset)
+        created = await self._add(ASSET, asset)
+        from app.services import usage_service
+
+        if asset.get("asset_type") in usage_service.GENERATED_ASSET_TYPES:
+            await usage_service.record(self.workspace_id, usage_service.IMAGES)
+        return created
 
     async def get_asset(self, asset_id: str) -> dict[str, Any] | None:
         return await self._get(ASSET, asset_id)
@@ -403,10 +453,20 @@ class WorkspaceStore:
     # Company profile
     # ------------------------------------------------------------------
 
-    async def get_company_profile(self) -> dict[str, Any]:
+    async def get_company_profile(self, raw: bool = False) -> dict[str, Any]:
+        """The workspace profile; with an active brand (agencies) its settings override it.
+
+        ``raw=True`` returns the workspace profile itself (for editing it)."""
+
         async with session_scope() as session:
             row = await session.get(CompanyProfile, self.workspace_id)
             data = dict(row.data) if row is not None else {}
+        brand_id = None if raw else current_brand_id()
+        if brand_id:
+            brand = await self._get(BRAND, brand_id)
+            if brand:
+                overrides = brand.get("profile") or {}
+                data.update({k: v for k, v in overrides.items() if v not in ("", [], None)})
         return normalize_profile(data)
 
     async def update_company_profile(self, **updates: Any) -> dict[str, Any]:
@@ -499,3 +559,17 @@ async def claim_due_recurring(
             if result.rowcount:
                 claimed.append((workspace_id, doc))
     return claimed
+
+
+async def find_record_any_workspace(kind: str, record_id: str) -> tuple[str, dict[str, Any]] | None:
+    """Look a record up by id across workspaces (public approval links only).
+
+    Callers must verify a secret before using the result and then bind the
+    returned workspace with ``tenant(...)``."""
+
+    async with session_scope() as session:
+        row = await session.execute(
+            select(Record.workspace_id, Record.data).where(Record.kind == kind, Record.id == record_id)
+        )
+        found = row.first()
+    return (found[0], dict(found[1])) if found else None

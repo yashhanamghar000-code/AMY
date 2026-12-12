@@ -15,6 +15,8 @@ from app.core.exceptions import AMYException
 
 _workspace_id: ContextVar[str | None] = ContextVar("amy_workspace_id", default=None)
 _user_id: ContextVar[str | None] = ContextVar("amy_user_id", default=None)
+# Optional brand inside the workspace (agencies: several brands per company).
+_brand_id: ContextVar[str | None] = ContextVar("amy_brand_id", default=None)
 
 
 class NoWorkspaceError(AMYException):
@@ -46,12 +48,22 @@ def current_user_id() -> str | None:
     return _user_id.get()
 
 
+def current_brand_id() -> str | None:
+    return _brand_id.get()
+
+
+def set_brand(brand_id: str | None) -> None:
+    _brand_id.set(brand_id or None)
+
+
 @contextmanager
-def tenant(workspace_id: str, user_id: str | None = None) -> Iterator[None]:
+def tenant(workspace_id: str, user_id: str | None = None, brand_id: str | None = None) -> Iterator[None]:
     ws_token = _workspace_id.set(workspace_id)
     user_token = _user_id.set(user_id)
+    brand_token = _brand_id.set(brand_id or None)
     try:
         yield
     finally:
         _workspace_id.reset(ws_token)
         _user_id.reset(user_token)
+        _brand_id.reset(brand_token)

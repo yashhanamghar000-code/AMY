@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { Loading, Notice } from "../components/ui/Form";
+import { BrandProvider, useBrand } from "../contexts/BrandContext";
 import { CommandCenterProvider } from "../contexts/CommandCenterContext";
 import { AgentLiveProvider } from "../features/playground/AgentLiveContext";
 import { useAuth } from "../contexts/AuthContext";
@@ -22,7 +23,9 @@ function Screen() {
     document.title = `${route.title} · AMY`;
   }, [route.title]);
 
-  const leavePublicPage = auth.status === "signed-in" && !!route.public && route.path !== "/invite/:token";
+  // Invitation and client-approval links stay usable while signed in.
+  const leavePublicPage =
+    auth.status === "signed-in" && !!route.public && !["/invite/:token", "/approve/:token"].includes(route.path);
 
   useEffect(() => {
     // Signed out on a private page: go to the login page, then come back.
@@ -69,15 +72,26 @@ function Screen() {
 
   return (
     // key: switching company resets every page's state and the live socket
-    <CommandCenterProvider key={auth.workspace?.id ?? "none"}>
-      <AgentLiveProvider enabled={!!auth.workspace?.onboarding_completed}>
-        <div className={`app-frame ${fullScreen ? "full" : ""}`}>
-          <TopNav />
-          <ErrorBoundary>{fullScreen ? content : <div className="page-scroll">{content}</div>}</ErrorBoundary>
-        </div>
-      </AgentLiveProvider>
-    </CommandCenterProvider>
+    <BrandProvider key={auth.workspace?.id ?? "none"} workspaceId={auth.workspace?.id ?? null}>
+      <CommandCenterProvider key={auth.workspace?.id ?? "none"}>
+        <AgentLiveProvider enabled={!!auth.workspace?.onboarding_completed}>
+          <div className={`app-frame ${fullScreen ? "full" : ""}`}>
+            <TopNav />
+            <BrandScoped>
+              <ErrorBoundary>{fullScreen ? content : <div className="page-scroll">{content}</div>}</ErrorBoundary>
+            </BrandScoped>
+          </div>
+        </AgentLiveProvider>
+      </CommandCenterProvider>
+    </BrandProvider>
   );
+}
+
+/** Switching brand reloads the page's data (pages remount). */
+function BrandScoped({ children }: { children: ReactNode }) {
+  const { brand, ready } = useBrand();
+  if (!ready) return <Loading />;
+  return <div className="brand-scope" key={brand?.id ?? "all"}>{children}</div>;
 }
 
 export function App() {

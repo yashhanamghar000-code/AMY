@@ -16,6 +16,7 @@ import { ApiError } from "./errors";
 
 export const CLIENT_HEADER = "X-AMY-Client";
 export const WORKSPACE_HEADER = "X-AMY-Workspace";
+export const BRAND_HEADER = "X-AMY-Brand";
 const CLIENT_ID = "amy-frontend";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -30,6 +31,7 @@ export interface RequestOptions {
 }
 
 let currentWorkspaceId: string | null = null;
+let currentBrandId: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
 /** Called by the auth layer whenever the selected workspace changes. */
@@ -39,6 +41,11 @@ export function setApiWorkspace(workspaceId: string | null): void {
 
 export function getApiWorkspace(): string | null {
   return currentWorkspaceId;
+}
+
+/** Agencies: the brand selected inside the current workspace (sent only with that workspace). */
+export function setApiBrand(brandId: string | null): void {
+  currentBrandId = brandId;
 }
 
 /** Called once by the auth layer: what to do when the session has expired. */
@@ -84,6 +91,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   };
   if (workspaceId) {
     headers[WORKSPACE_HEADER] = workspaceId;
+    if (currentBrandId && workspaceId === currentWorkspaceId) {
+      headers[BRAND_HEADER] = currentBrandId;
+    }
   }
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   if (body !== undefined && !isForm) {

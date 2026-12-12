@@ -64,6 +64,8 @@ await ai.generate_image(prompt=..., output_path=path,
   the other model unloaded first). Workflows: `ai/providers/comfyui/workflows/*.json`.
 * Source quality: `research/quality.annotate`; trend radar / competitor watch: `services/intelligence_service`
   (executor `_run_intelligence`); competitor pages only via `fetch_html` (SSRF-guarded).
+* Brands: `tenancy.current_brand_id()`; `get_company_profile()` is brand-merged (`raw=True` for editing).
+  Public approval links: `services/approval_link_service` (hashed secret, conditional claim).
 * Analytics: `services/analytics_service` uses only recorded `post.metrics` (no LinkedIn analytics API).
 * Research: `app/research` (`get_research_engine().research(...)`); outbound URLs
   must pass `safety.ensure_public_url`; cite only sources in the bundle (`filter_cited_sources`).

@@ -23,7 +23,7 @@ class TaskManager:
         priority: str = "normal",
         **extra: Any,
     ) -> dict[str, Any]:
-        from app.core.tenancy import current_user_id
+        from app.core.tenancy import current_brand_id, current_user_id
 
         store = get_store()
         task = await store.create_task(
@@ -32,6 +32,8 @@ class TaskManager:
             priority=priority,
             created_by=current_user_id(),
         )
+        if current_brand_id():
+            extra = {"brand_id": current_brand_id(), **extra}
         if extra:
             task = await store.update_task(task["id"], **extra) or task
         return task

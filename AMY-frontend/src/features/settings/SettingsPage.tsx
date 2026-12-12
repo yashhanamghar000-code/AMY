@@ -5,17 +5,21 @@ import { useAuth, type Capability } from "../../contexts/AuthContext";
 import { AccountSettings } from "./AccountSettings";
 import { AuditLogSettings } from "./AuditLogSettings";
 import { BillingSettings } from "./BillingSettings";
+import { BrandsSettings } from "./BrandsSettings";
 import { CompanySettings } from "./CompanySettings";
 import { ModelStatusCard } from "../create/ModelStatusCard";
 import { LinkedInSettings } from "./LinkedInSettings";
 import { TeamSettings } from "./TeamSettings";
+import { UsageSettings } from "./UsageSettings";
 
 const TABS: { id: string; label: string; capability?: Capability; component: ComponentType }[] = [
   { id: "company", label: "Company profile", component: CompanySettings },
+  { id: "brands", label: "Brands", component: BrandsSettings },
   { id: "linkedin", label: "LinkedIn", component: LinkedInSettings },
   { id: "team", label: "Team", component: TeamSettings },
   { id: "models", label: "AI models", component: () => <ModelStatusCard /> },
   { id: "billing", label: "Plan & usage", component: BillingSettings },
+  { id: "usage", label: "Usage by month", component: UsageSettings },
   { id: "audit", label: "Audit log", capability: "view_audit_log", component: AuditLogSettings },
   { id: "account", label: "My account", component: AccountSettings },
 ];

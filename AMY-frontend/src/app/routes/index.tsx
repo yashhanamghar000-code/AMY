@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import { ClientApprovalPage } from "../../features/approve/ClientApprovalPage";
 import { AcceptInvitePage } from "../../features/auth/AcceptInvitePage";
 import { LoginPage } from "../../features/auth/LoginPage";
 import { SignupPage } from "../../features/auth/SignupPage";
@@ -28,6 +29,7 @@ export const routes: readonly AppRoute[] = [
   { path: "/login", title: "Sign in", public: true, render: () => <LoginPage /> },
   { path: "/signup", title: "Create account", public: true, render: () => <SignupPage /> },
   { path: "/invite/:token", title: "Invitation", public: true, render: (p) => <AcceptInvitePage token={p.token} /> },
+  { path: "/approve/:token", title: "Review a post", public: true, render: (p) => <ClientApprovalPage token={p.token} /> },
   { path: "/", title: "Playground", fullScreen: true, render: () => <PlaygroundPage /> },
   { path: "/create", title: "Create", render: () => <CreatePage /> },
   { path: "/posts", title: "Posts", render: () => <PostsPage /> },

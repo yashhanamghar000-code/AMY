@@ -21,7 +21,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.core.config import get_settings
-from app.core.tenancy import current_user_id, current_workspace_id, tenant
+from app.core.tenancy import current_brand_id, current_user_id, current_workspace_id, tenant
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ async def run_job(name: str, payload: dict[str, Any]) -> None:
     if fn is None:
         logger.error("Unknown job %s", name)
         return
-    with tenant(payload["workspace_id"], payload.get("user_id")):
+    with tenant(payload["workspace_id"], payload.get("user_id"), payload.get("brand_id")):
         await fn(payload)
 
 
@@ -69,6 +69,7 @@ async def enqueue(name: str, payload: dict[str, Any]) -> None:
     payload = {
         "workspace_id": current_workspace_id(),
         "user_id": current_user_id(),
+        "brand_id": current_brand_id(),
         **payload,
     }
     if get_settings().queue_backend == "redis":

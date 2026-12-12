@@ -10,10 +10,11 @@ from app.auth.tokens import decode_session_token
 from app.core import rate_limit
 from app.core.config import get_settings
 from app.core.exceptions import forbidden, unauthorized
-from app.core.tenancy import set_tenant
+from app.core.tenancy import set_brand, set_tenant
 from app.db.models import User, Workspace
 
 WORKSPACE_HEADER = "X-AMY-Workspace"
+BRAND_HEADER = "X-AMY-Brand"
 
 
 def session_token_from(request_cookies, headers) -> str | None:
@@ -88,7 +89,17 @@ async def workspace_context(
     ctx = await resolve_workspace(user, workspace_id)
     set_tenant(ctx.workspace_id, user.id)
     request.state.workspace_id = ctx.workspace_id
+    await _bind_brand(request.headers.get(BRAND_HEADER))
     return ctx
+
+
+async def _bind_brand(brand_id: str | None) -> None:
+    """Agencies: the selected brand of the workspace (unknown or deleted ids are ignored)."""
+
+    from app.repositories import get_store
+
+    brand_id = (brand_id or "").strip()[:64]
+    set_brand(brand_id if brand_id and await get_store().get_brand(brand_id) else None)
 
 
 def require(capability: str):

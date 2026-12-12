@@ -17,8 +17,14 @@ import { apiRequest } from "./client";
 
 const post = (id: string) => `/content/${encodeURIComponent(id)}`;
 
-export const listPosts = (status?: PostStatus) =>
-  apiRequest<Post[]>(status ? `/content?status=${encodeURIComponent(status)}` : "/content");
+/** ``brand``: only posts of that brand (agencies). */
+export const listPosts = (status?: PostStatus, brand?: string) => {
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (brand) params.set("brand", brand);
+  const query = params.toString();
+  return apiRequest<Post[]>(query ? `/content?${query}` : "/content");
+};
 
 export const getPost = (id: string) => apiRequest<Post>(post(id));
 

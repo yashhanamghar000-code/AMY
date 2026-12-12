@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from app.api.dependencies import WorkspaceContext, current_user, limit_commands, require
@@ -104,7 +104,7 @@ async def rename_workspace(
 
 @router.get("/current/profile")
 async def get_profile(ctx: WorkspaceContext = Depends(require("read"))):
-    profile = await get_store().get_company_profile()
+    profile = await get_store().get_company_profile(raw=True)
     return {
         "success": True,
         "data": {
@@ -137,7 +137,7 @@ async def learn_brand_voice(
     samples = [s[:3000] for s in payload.samples]
     await usage_service.consume(ctx.workspace_id, usage_service.AI_RUNS)
     try:
-        data = await writing_service.learn_voice(samples, await get_store().get_company_profile())
+        data = await writing_service.learn_voice(samples, await get_store().get_company_profile(raw=True))
     except ValueError as exc:
         raise bad_request(str(exc), "VOICE_SAMPLES") from exc
     return {"success": True, "data": data}
@@ -207,7 +207,7 @@ def _logo_to_png(data: bytes) -> bytes:
 
 @router.post("/current/onboarding/complete")
 async def complete_onboarding(ctx: WorkspaceContext = Depends(require("manage_profile"))):
-    profile = await get_store().get_company_profile()
+    profile = await get_store().get_company_profile(raw=True)
     missing = missing_onboarding_fields(profile)
     if missing:
         raise bad_request(
@@ -301,6 +301,15 @@ async def revoke_invite(invitation_id: str, ctx: WorkspaceContext = Depends(requ
 @router.get("/current/usage")
 async def usage(ctx: WorkspaceContext = Depends(require("read"))):
     return {"success": True, "data": await usage_service.usage_summary(ctx.workspace_id)}
+
+
+@router.get("/current/usage/monthly")
+async def usage_monthly(
+    months: int = Query(6, ge=1, le=12), ctx: WorkspaceContext = Depends(require("read"))
+):
+    """Posts, images, AI runs and GPU time per month (G33)."""
+
+    return {"success": True, "data": await usage_service.monthly(ctx.workspace_id, months)}
 
 
 @router.get("/current/audit-log")

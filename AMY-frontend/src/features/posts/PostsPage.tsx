@@ -7,6 +7,7 @@ import { generatePost, listPosts } from "../../services/api/content";
 import type { Post, PostStatus, Tone } from "../../types/content";
 import { formatDateTime } from "../../utils/time";
 import { waitForTask } from "../../utils/waitForTask";
+import { useBrand } from "../../contexts/BrandContext";
 import { PostEditor } from "./PostEditor";
 import { RepurposePanel } from "./RepurposePanel";
 
@@ -52,17 +53,18 @@ export function PostsPage() {
   const [tone, setTone] = useState<Tone | "">("");
   const [repurpose, setRepurpose] = useState(false);
   const [notice, setNotice] = useState("");
+  const { brand } = useBrand();
   const selectedId = search.get("post");
 
   const load = useCallback(async () => {
     try {
-      const data = await listPosts(filter);
+      const data = await listPosts(filter, brand?.id);
       setPosts([...data].reverse());
       setError("");
     } catch (err) {
       setError(errorMessage(err));
     }
-  }, [filter]);
+  }, [filter, brand?.id]);
 
   useEffect(() => {
     void load();
@@ -85,7 +87,7 @@ export function PostsPage() {
       }
       setTopic("");
       setFilter(undefined);
-      const data = await listPosts();
+      const data = await listPosts(undefined, brand?.id);
       setPosts([...data].reverse());
       const created = data.at(-1);
       if (created) {
@@ -104,7 +106,10 @@ export function PostsPage() {
     <div className="page">
       <div className="page-header">
         <div>
-          <p className="muted">Review what the agents wrote, edit it, approve it and publish or schedule it.</p>
+          <p className="muted">
+            Review what the agents wrote, edit it, approve it and publish or schedule it.
+            {brand ? ` Showing posts of ${brand.name}.` : ""}
+          </p>
         </div>
         {can("run_agents") && (
           <form className="inline-form" onSubmit={generate}>

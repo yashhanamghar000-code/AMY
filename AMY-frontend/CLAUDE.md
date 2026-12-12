@@ -48,6 +48,8 @@ npm run build       # typecheck + vite build → dist/
   `SourceList`/`QualityBadge` show the backend's source quality (never computed in the UI).
 * Analytics (`features/analytics/AnalyticsPage.tsx`): only `/analytics/*` numbers (results typed in by the
   team); never estimate or invent reach; show the backend's notes on sample size / confidence.
+* Brands: `contexts/BrandContext` (picker in `TopNav`); the client sends `X-AMY-Brand` only with the
+  current workspace. Client approval page `/approve/:token` is public: call it with `workspaceId: null`.
 * Calendar (`features/calendar/PlanningPanels.tsx`): autopilot, planned posts, recurring tasks,
   pillars, "When to post" (show the `basis` label: general guidance vs. your results; never invent
   numbers). Notifications bell (`app/layouts/NotificationsBell.tsx`) reloads on `notification.created`.

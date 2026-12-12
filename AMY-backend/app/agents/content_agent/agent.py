@@ -9,6 +9,7 @@ from app.agents.content_agent.prompts import SYSTEM_PROMPT
 from app.agents.content_agent.schemas import ContentResult
 from app.ai.manager import get_ai_manager
 from app.core.config import get_settings
+from app.core.tenancy import current_brand_id
 from app.repositories import get_store
 from app.services.memory_service import memory_service
 from app.services.writing_service import TONES
@@ -234,6 +235,7 @@ Keep the post suitable for LinkedIn.
                     "topic": topic,
                     "research_id": (latest_research or {}).get("id"),
                     "tone": str(input_data.get("tone") or "").lower() or None,
+                    "brand_id": current_brand_id(),
                     "status": "DRAFT",
                     **result.model_dump(),
                     "created_at": time.time(),

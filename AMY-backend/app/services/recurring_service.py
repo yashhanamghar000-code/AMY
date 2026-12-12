@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from app.core.tenancy import current_workspace_id, tenant
+from app.core.tenancy import current_brand_id, current_workspace_id, tenant
 from app.orchestrator.executor import intent_uses_ai
 from app.orchestrator.router import CommandRouter
 from app.orchestrator.task_manager import TaskManager
@@ -104,6 +104,7 @@ async def create(data: dict[str, Any], user_id: str | None) -> dict[str, Any]:
         "last_task_id": None,
         "last_error": None,
         "created_by": user_id,
+        "brand_id": current_brand_id(),
         "created_at": time.time(),
     })
 
@@ -156,7 +157,7 @@ async def start_task(rule: dict[str, Any]) -> dict[str, Any]:
 async def run_due(now: datetime | None = None) -> int:
     claimed = await claim_due_recurring(now or datetime.now(timezone.utc), planning_service.next_run)
     for workspace_id, rule in claimed:
-        with tenant(workspace_id, rule.get("created_by")):
+        with tenant(workspace_id, rule.get("created_by"), rule.get("brand_id")):
             try:
                 await start_task(rule)
             except Exception as exc:

@@ -5,6 +5,7 @@ import { MODE_LABEL, intentLabel } from "../../features/playground/agentModel";
 import { useAgentLive } from "../../features/playground/AgentLiveContext";
 import { Link, useRouter } from "../router";
 import { NotificationsBell } from "./NotificationsBell";
+import { useBrand } from "../../contexts/BrandContext";
 
 const NAV = [
   { to: "/", label: "Playground" },
@@ -15,6 +16,28 @@ const NAV = [
   { to: "/analytics", label: "Analytics" },
   { to: "/settings", label: "Settings" },
 ];
+
+/** Agencies: which brand AMY works for (hidden when the company has no brands). */
+function BrandPicker() {
+  const { brands, brand, selectBrand } = useBrand();
+  if (brands.length === 0) return null;
+  return (
+    <select
+      className="tn-brand"
+      aria-label="Brand"
+      value={brand?.id ?? ""}
+      onChange={(event) => selectBrand(event.target.value || null)}
+      title="AMY writes and designs for this brand"
+    >
+      <option value="">All brands (company profile)</option>
+      {brands.map((b) => (
+        <option key={b.id} value={b.id}>
+          {b.name}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export function isActive(pathname: string, to: string): boolean {
   return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
@@ -75,6 +98,7 @@ export function TopNav() {
         {task ? task.command || intentLabel(task.intent) : workspace ? "No active task" : ""}
       </span>
 
+      <BrandPicker />
       <NotificationsBell />
 
       <div className="tn-profile" ref={menu}>

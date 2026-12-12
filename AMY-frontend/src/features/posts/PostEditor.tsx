@@ -21,6 +21,7 @@ import { formatDateTime, toLocalInputValue } from "../../utils/time";
 import { waitForTask } from "../../utils/waitForTask";
 import { STATUS_TONE, statusLabel } from "./PostsPage";
 import { PostResults } from "./PostResults";
+import { ClientApprovalPanel, CommentsPanel } from "./ReviewPanels";
 import { WritingTools, type DraftPatch } from "./WritingTools";
 
 const EDITABLE = new Set(["DRAFT", "REVIEW", "APPROVED"]);
@@ -254,6 +255,8 @@ export function PostEditor({
       {post.status === "PUBLISHED" && can("edit_posts") && (
         <PostResults post={post} onSaved={() => void onChanged()} />
       )}
+      {can("approve_posts") && <ClientApprovalPanel post={post} onChanged={() => void onChanged()} />}
+      <CommentsPanel postId={post.id} />
     </div>
   );
 }

@@ -9,6 +9,7 @@ from app.agents.brand import load_profile
 from app.api.dependencies import WorkspaceContext, limit_commands, require
 from app.core.config import get_settings
 from app.core.exceptions import bad_request, not_found
+from app.core.tenancy import current_brand_id
 from app.orchestrator.task_manager import TaskManager
 from app.repositories import get_store
 from app.services import audit_service, planning_service, usage_service, writing_service
@@ -64,8 +65,13 @@ class RejectRequest(BaseModel):
 
 
 @router.get("")
-async def list_content(status: str | None = None, ctx: WorkspaceContext = Depends(require("read"))):
-    return {"success": True, "data": await get_store().list_posts(status=status)}
+async def list_content(
+    status: str | None = None, brand: str | None = None, ctx: WorkspaceContext = Depends(require("read"))
+):
+    posts = await get_store().list_posts(status=status)
+    if brand is not None:  # "" = posts without a brand
+        posts = [p for p in posts if (p.get("brand_id") or "") == brand]
+    return {"success": True, "data": posts}
 
 
 @router.get("/tools/options")
@@ -111,6 +117,7 @@ async def repurpose_article(
         posts.append(await store.add_post({
             "id": str(uuid4()),
             "task_id": None,
+            "brand_id": current_brand_id(),
             "topic": article["title"] or draft["title"],
             "status": "DRAFT",
             "content_type": "linkedin_post",
@@ -261,6 +268,10 @@ async def edit_post(post_id: str, payload: PostEdit, ctx: WorkspaceContext = Dep
 @router.delete("/{post_id}")
 async def delete_post(post_id: str, ctx: WorkspaceContext = Depends(require("edit_posts"))):
     await approval_service.delete(post_id)
+    store = get_store()
+    for comment in await store.list_comments():
+        if comment.get("post_id") == post_id:
+            await store.delete_comment(comment["id"])
     await audit_service.record("post.deleted", target=post_id)
     return {"success": True, "data": {"deleted": post_id}}
 

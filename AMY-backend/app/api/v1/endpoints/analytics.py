@@ -24,7 +24,7 @@ COPY_FIELDS = (
     "hashtags",
     "keywords",
     "content_type",
-    "visual_concept",
+    "visual_concept", "brand_id",
     "sources_used",
     "research_id",
     "pillar",

@@ -29,6 +29,7 @@ export interface Post {
   keywords?: string[];
   visual_concept?: string;
   image_asset_id?: string | null;
+  brand_id?: string | null;
   carousel_asset_id?: string | null;
   angle?: string;
   sources_used?: string[];

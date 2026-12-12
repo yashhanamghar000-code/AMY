@@ -273,6 +273,27 @@ memory for `manage_models` (admin); never URLs or paths.
 * `experiment` records `{name, post_a, post_b}` (max 20). Content posts now store
   `tone`, used as one of the insight dimensions.
 
+#### Team & business (Group G)
+
+* **Brands**: `brand` records `{name, profile}` (only filled-in, cleaned profile
+  fields). `core.tenancy` has a third context var `brand_id`; `workspace_context`
+  binds it from `X-AMY-Brand` after checking the brand exists in the workspace.
+  It travels in job payloads (`jobs.enqueue` / `run_job`), on tasks (`brand_id`),
+  on recurring rules and on posts. `WorkspaceStore.get_company_profile()` merges
+  the brand over the workspace profile; `raw=True` (profile editing) does not.
+* **Comments**: `comment` records `{post_id, author_id, author_name, source, text,
+  resolved}`; deleted with their post.
+* **Client approval links**: `approval_link` records (status `OPEN → DECIDED |
+  REVOKED`, `secret_hash`, `expires_at`). Public routes resolve the token with
+  `find_record_any_workspace` + constant-time hash check, then run under
+  `tenant(workspace)`. The decision claims the link with `expected_status={"OPEN"}`
+  (row lock) before calling `approval_service.approve/reject`; the client's comment
+  is stored as a `source: client` comment; approvers are notified (+ e-mail).
+* **Usage**: `usage_service.record` (no limit, never raises) counts `images`
+  (generated poster / carousel / background assets) and `gpu_text_ms` /
+  `gpu_image_ms` (time a job held the GPU in `GPUManager.use`, not the wait).
+  `usage_service.monthly` adds posts per month from `records.created_at`.
+
 Error codes returned to clients: `AI_NOT_CONFIGURED` (503), `AI_TIMEOUT` (504),
 `AI_RATE_LIMITED` (429), `AI_BAD_RESPONSE` (502), `AI_PROVIDER_ERROR` (502).
 Messages never contain the vendor name, prompts or keys (unit-tested).

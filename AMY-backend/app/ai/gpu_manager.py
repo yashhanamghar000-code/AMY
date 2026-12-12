@@ -58,16 +58,20 @@ class GPUManager:
             await lock.acquire()
         finally:
             self.waiting -= 1
+        started: float | None = None
         try:
             if self.settings.gpu_sequential_loading and self.last and self.last != kind:
                 await self._release("image" if kind == "text" else "text")
                 self.last_switch_at = time.time()
             self.active = kind
+            started = time.monotonic()
             yield
         finally:
             self.last = kind
             self.active = None
             lock.release()
+            if started is not None:
+                await _record_gpu_time(kind, time.monotonic() - started)
 
     async def _release(self, kind: Workload) -> None:
         try:
@@ -101,6 +105,16 @@ class GPUManager:
             "waiting": self.waiting,
             "sequential": self.settings.gpu_sequential_loading,
         }
+
+
+async def _record_gpu_time(kind: Workload, seconds: float) -> None:
+    """GPU time per workspace and month for the usage dashboard (best effort)."""
+
+    from app.core.tenancy import current_workspace_id_or_none
+    from app.services import usage_service
+
+    metric = usage_service.GPU_TEXT_MS if kind == "text" else usage_service.GPU_IMAGE_MS
+    await usage_service.record(current_workspace_id_or_none(), metric, int(seconds * 1000))
 
 
 async def query_gpu_memory(timeout: float = 3.0) -> dict[str, Any] | None:
