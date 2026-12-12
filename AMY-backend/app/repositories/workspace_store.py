@@ -195,8 +195,8 @@ class WorkspaceStore:
     async def get_task(self, task_id: str) -> dict[str, Any] | None:
         return await self._get(TASK, task_id)
 
-    async def list_tasks(self, limit: int = 100) -> list[dict[str, Any]]:
-        return await self._list(TASK, limit=limit)
+    async def list_tasks(self, limit: int = 100, newest_first: bool = False) -> list[dict[str, Any]]:
+        return await self._list(TASK, limit=limit, newest_first=newest_first)
 
     async def update_task(self, task_id: str, **updates: Any) -> dict[str, Any] | None:
         return await self._update(TASK, task_id, updates)

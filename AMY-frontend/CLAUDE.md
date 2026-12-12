@@ -50,6 +50,9 @@ npm run build       # typecheck + vite build → dist/
   team); never estimate or invent reach; show the backend's notes on sample size / confidence.
 * Brands: `contexts/BrandContext` (picker in `TopNav`); the client sends `X-AMY-Brand` only with the
   current workspace. Client approval page `/approve/:token` is public: call it with `workspaceId: null`.
+* Playground extras: `StandupCard` (GET `/standup`, opens once a day), speech bubbles from `workerActivity`,
+  `components/common/Celebration` (confetti only on a real `post.published`). Voice: `hooks/useVoiceInput`
+  (server speech model when `/voice/status` says `server`, else browser speech).
 * Calendar (`features/calendar/PlanningPanels.tsx`): autopilot, planned posts, recurring tasks,
   pillars, "When to post" (show the `basis` label: general guidance vs. your results; never invent
   numbers). Notifications bell (`app/layouts/NotificationsBell.tsx`) reloads on `notification.created`.

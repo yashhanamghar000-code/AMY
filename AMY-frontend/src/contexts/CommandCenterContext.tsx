@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { AGENTS, INTENT_TO_AGENT } from "../constants/agents";
-import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
+import { useVoiceInput } from "../hooks/useVoiceInput";
 import { useTaskTracker } from "../hooks/useTaskTracker";
 import { sendCommand } from "../services/api/amy";
 import { getApiWorkspace } from "../services/api/client";
@@ -134,7 +134,8 @@ export function CommandCenterProvider({ children }: { children: ReactNode }) {
     [runCommand]
   );
 
-  const startVoice = useSpeechRecognition(voiceHandlers);
+  const voice = useVoiceInput(voiceHandlers);
+  const startVoice = useCallback(() => void voice(), [voice]);
 
   const value = useMemo<CommandCenterValue>(
     () => ({

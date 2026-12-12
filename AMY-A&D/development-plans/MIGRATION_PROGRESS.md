@@ -46,6 +46,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 | 26 | Research engine (search, page extraction, SSRF guard, only fetched sources cited) | ✅ offline · 🟡 live web | unit tests |
 | 27 | Posters: 4 layouts, 5 LinkedIn ratios, brand colours/logo, PNG/JPG/SVG, re-render | ✅ | unit + integration tests, visual check |
 | 28 | Campaign task, model status API, logo upload; Create page, AI models settings, brand assets UI | ✅ | 139 backend tests, 36 frontend tests, build, Playwright walkthrough (mock) |
+| 36 | Group H playground: speech bubbles with the agent's real progress message, confetti on a real `post.published`, daily standup card (`GET /standup`: summary of the last 24 h, what waits, today's posts, up to 5 suggested tasks), voice commands with optional local faster-whisper (`/voice/status`, `/voice/transcribe`), browser speech as fallback | ✅ mock · 🟡 faster-whisper not installed/verified here (tested with a fake model) | 225 backend tests, 71 frontend tests, build, Playwright (mock) |
 | 35 | Group G team & business: comments on drafts (team + client), several brands per company (header `X-AMY-Brand`, brand picker, profile overrides, posts/tasks/recurring remember the brand), client approval link (no account, hashed token, expiry, one decision, mobile page), usage by month (posts, images, AI runs, GPU time) | ✅ mock · 🟡 GPU time and client e-mail not measured on real hardware/SMTP | 219 backend tests, 66 frontend tests, build, Playwright (mock, client page on iPhone 13) |
 | 34 | Group F analytics from recorded results: Analytics page (totals, engagement rate, weekly engagement chart, posts table, posts waiting for results), "what works best" (8 dimensions, min. sample, ≥ 20 % call-outs), A/B poster tests (copy of A or two posts; 95 % two-proportion test with impressions, otherwise indicative) | ✅ mock · ⛔ LinkedIn analytics API not used (needs LinkedIn app review + analytics scopes): results are typed in | 215 backend tests, 60 frontend tests, build, Playwright (mock) |
 | 33 | Group E research & intelligence: source quality score (date, text read, https, official domain, competitor site; demo data capped), research library (search, save, delete, write a post from a saved report), trend radar (`TREND_SCAN`: daily news for industry + pillars, ideas tied to a found article; chat + recurring), competitor watch (`COMPETITOR_WATCH`: public sites, baseline then only new headlines, weekly via recurring), Research page | ✅ mock · 🟡 live web search/fetch and real-model ideas/summaries not run | 209 backend tests, 58 frontend tests, build, Playwright (mock) |
@@ -134,3 +135,9 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   client-link panels on posts, public `/approve/:token` page (mobile first). Fixed during testing:
   a stored brand made pages remount after load (pages now wait for the brand list). No migration.
   Backend 219 tests + ruff, frontend typecheck, 66 tests + build, Playwright (mock) pass.
+* 2026-12-12 — Group H (playground) implemented: `standup_service` + `GET /standup`,
+  `integrations/voice/stt.py` (faster-whisper, optional, lazy, CPU by default) + `/voice/status`,
+  `/voice/transcribe` (30 s / 5 MB, audio types checked, only the text length audited);
+  frontend standup card (opens once a day), speech bubbles, `Celebration` confetti,
+  `useVoiceInput` (server recording when available, browser speech otherwise). No migration.
+  Backend 225 tests + ruff, frontend typecheck, 71 tests + build, Playwright (mock) pass.

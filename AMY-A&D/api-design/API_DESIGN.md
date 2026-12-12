@@ -96,6 +96,9 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | GET/POST | `/content/{id}/comments` · POST `.../comments/{cid}/resolve` · DELETE `.../comments/{cid}` | review thread per post (`source` team/client); delete by the author or an admin; `comment.added` notification | read / edit_posts (resolve) |
 | GET/POST · DELETE | `/content/{id}/approval-links` · `/content/{id}/approval-links/{lid}` | client approval link (1–30 days, max 5 open per post); token `<id>.<secret>` returned once as `path`, only a SHA-256 of the secret stored; moves a DRAFT to REVIEW | approve_posts |
 | GET/POST | `/public/approvals/{token}` · GET `/public/approvals/{token}/poster` | **no account**, rate limited per IP: one post (text + poster), one decision `{decision: approve\|changes, name, comment}` (claimed with a conditional update); notifies approvers | public |
+| GET | `/standup?timezone=` | daily standup from real records: summary, done (24 h), waiting, today's scheduled posts, ≤ 5 suggestions `{id, text, command, link}` | read |
+| GET | `/voice/status` | `{enabled, method: server\|browser, max_seconds}` (no model details) | read |
+| POST | `/voice/transcribe` (multipart `file`, webm/ogg/wav/mp3/m4a, ≤ 5 MB) | local speech-to-text → `{text}`; `VOICE_UNAVAILABLE` when no local model (use the browser), `BAD_AUDIO`, `AUDIO_TOO_LARGE` | run_agents |
 | GET | `/workspaces/current/usage/monthly?months=` | posts written, images made, AI runs, scheduled posts, GPU seconds (text/images) per month | read |
 | GET | `/notifications` · POST `/notifications/{id}/read`, `/notifications/read-all` | items visible to the member's role + unread count (per-user read state) | read |
 | GET | `/analytics` | counts per workspace | read |

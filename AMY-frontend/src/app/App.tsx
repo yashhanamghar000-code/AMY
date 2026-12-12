@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 
+import { Celebration } from "../components/common/Celebration";
 import { ErrorBoundary } from "../components/common/ErrorBoundary";
 import { Loading, Notice } from "../components/ui/Form";
 import { BrandProvider, useBrand } from "../contexts/BrandContext";
@@ -77,6 +78,7 @@ function Screen() {
         <AgentLiveProvider enabled={!!auth.workspace?.onboarding_completed}>
           <div className={`app-frame ${fullScreen ? "full" : ""}`}>
             <TopNav />
+            <Celebration />
             <BrandScoped>
               <ErrorBoundary>{fullScreen ? content : <div className="page-scroll">{content}</div>}</ErrorBoundary>
             </BrandScoped>

@@ -66,6 +66,8 @@ await ai.generate_image(prompt=..., output_path=path,
   (executor `_run_intelligence`); competitor pages only via `fetch_html` (SSRF-guarded).
 * Brands: `tenancy.current_brand_id()`; `get_company_profile()` is brand-merged (`raw=True` for editing).
   Public approval links: `services/approval_link_service` (hashed secret, conditional claim).
+* Standup: `services/standup_service.build` (pure). Voice: `integrations/voice/stt.py` (faster-whisper optional,
+  `VOICE_STT*`); `/voice/transcribe` never logs or stores audio/text.
 * Analytics: `services/analytics_service` uses only recorded `post.metrics` (no LinkedIn analytics API).
 * Research: `app/research` (`get_research_engine().research(...)`); outbound URLs
   must pass `safety.ensure_public_url`; cite only sources in the bundle (`filter_cited_sources`).
@@ -96,5 +98,5 @@ await ai.generate_image(prompt=..., output_path=path,
 ## Known gaps
 Live services unverified (real AI, LinkedIn OAuth, Google, Stripe, SMTP, S3);
 no automatic retry for jobs lost by a crashed worker; NL schedule/publish
-commands point users to the Posts page; placeholder modules in `tools/`, `security/`, `voice/`,
+commands point users to the Posts page; placeholder modules in `tools/`, `security/`,
 `schemas/<domain>.py`, some `services/*`. See `../AMY-A&D/development-plans/MIGRATION_PROGRESS.md`.

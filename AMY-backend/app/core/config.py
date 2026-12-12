@@ -198,6 +198,14 @@ class Settings(BaseSettings):
     # One GPU: unload one model before the other runs.
     gpu_sequential_loading: bool = True
 
+    # Voice commands (H37): local speech-to-text with faster-whisper when it is
+    # installed (pip install faster-whisper); otherwise the browser's speech API.
+    voice_stt: Literal["auto", "off"] = "auto"
+    voice_stt_model: str = "base"
+    voice_stt_device: Literal["cpu", "cuda"] = "cpu"
+    voice_stt_compute_type: str = "int8"
+    voice_language: str | None = None
+
     # Claude (Anthropic) - optional hosted text provider, never a fallback.
     anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
@@ -283,6 +291,7 @@ class Settings(BaseSettings):
         "comfyui_quality_workflow",
         "comfyui_quality_checkpoint",
         "comfyui_edit_workflow",
+        "voice_stt_model",
         mode="before",
     )
     @classmethod

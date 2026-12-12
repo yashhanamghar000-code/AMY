@@ -150,6 +150,20 @@ research → post → poster.
 
 Start order: Ollama (already running as a service) → ComfyUI → AMY backend → AMY frontend.
 
+### Voice commands (optional)
+
+The microphone button uses your browser's speech recognition unless the server
+has a local speech model. To transcribe on your own machine instead:
+
+```bash
+cd AMY-backend && .venv/bin/pip install faster-whisper
+```
+
+Then (in `.env`) keep `VOICE_STT=auto`; `VOICE_STT_MODEL=base` runs on the CPU
+(`VOICE_STT_DEVICE=cpu`) so it does not compete with Ollama/ComfyUI for the
+8 GB card. The model downloads on first use. Recordings are limited to 30 s,
+kept only in a temporary folder while being transcribed, and never logged.
+
 ## 5. Check real inference
 
 With both services running, from `AMY-backend/`:

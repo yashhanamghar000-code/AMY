@@ -211,11 +211,14 @@ export function clearWorkerErrors(team: TeamState, id?: WorkerId): TeamState {
   return next;
 }
 
-/** What to show for a worker right now. */
+/** What to show for a worker right now (its speech bubble): the real step message from
+ * the latest `agent.progress` event when there is one, otherwise its generic job. */
 export function workerActivity(info: WorkerInfo, w: WorkerState): string {
   switch (w.mode) {
-    case "working":
-      return w.progress !== null && w.progress > 0 && w.progress < 100 ? `${info.doing} · ${w.progress}%` : info.doing;
+    case "working": {
+      const text = w.message ?? info.doing;
+      return w.progress !== null && w.progress > 0 && w.progress < 100 ? `${text} · ${w.progress}%` : text;
+    }
     case "completed":
       return w.message ?? "Step finished";
     case "error":

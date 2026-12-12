@@ -5,6 +5,7 @@ import { INTENT_TO_AGENT } from "../../constants/agents";
 import type { Intent } from "../../types/tasks";
 import { MODE_LABEL, isActive, type FeedItem } from "./agentModel";
 import { useAgentLive } from "./AgentLiveContext";
+import { StandupCard } from "./components/StandupCard";
 import { ActivityFeed } from "./components/ActivityFeed";
 import { AgentPanel } from "./components/AgentPanel";
 import { CommandConsole } from "./components/CommandConsole";
@@ -159,7 +160,7 @@ export function PlaygroundPage() {
       <div className="pg-labels" aria-hidden="true">
         <div ref={refs.agent} className={`tag-agent lead mode-${view.mode}`} data-agent-character="amy">
           {(view.mode !== "idle" || hover === "agent") && (
-            <div className="tag-bubble">
+            <div className={`tag-bubble speech mode-${view.mode}`} key={view.activity}>
               {view.mode === "error" ? "Task failed — click for details" : view.activity}
             </div>
           )}
@@ -170,11 +171,12 @@ export function PlaygroundPage() {
         {WORKERS.map((w) => {
           const mode = modes[w.id];
           const key = `worker:${w.id}` as const;
-          const showBubble = (mode !== "idle" && mode !== "completed") || hover === key;
+          // Speech bubble: live steps, the completion line (until the worker settles) and errors.
+          const showBubble = mode !== "idle" || hover === key;
           return (
             <div key={w.id} ref={refs[key]} className={`tag-agent mode-${mode}`} data-agent-character={w.id}>
               {showBubble && (
-                <div className="tag-bubble">
+                <div className={`tag-bubble speech mode-${mode}`} key={state.team[w.id].message ?? mode}>
                   {hover === key && mode === "idle" ? w.role : workerActivity(w, { ...state.team[w.id], mode })}
                 </div>
               )}
@@ -201,6 +203,7 @@ export function PlaygroundPage() {
           onOpen={() => select({ type: "agent" })}
           onWorker={(id) => select({ type: `worker:${id}` })}
         />
+        <StandupCard />
         <ActivityFeed onSelect={(item: FeedItem) => select({ type: "event", item })} />
       </div>
       <CommandConsole />

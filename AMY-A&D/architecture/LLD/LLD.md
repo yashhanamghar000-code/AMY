@@ -294,6 +294,22 @@ memory for `manage_models` (admin); never URLs or paths.
   `gpu_image_ms` (time a job held the GPU in `GPUManager.use`, not the wait).
   `usage_service.monthly` adds posts per month from `records.created_at`.
 
+#### Playground extras (Group H)
+
+* **Standup**: `services/standup_service.build(...)` is pure (records in, dict out;
+  unit-tested with a fixed clock). The endpoint reads tasks (newest 200), posts,
+  schedules, trend scans, watches and reports; "today" uses the viewer's time zone.
+  Suggestions are rule-based (failed tasks, review queue, approved-not-scheduled,
+  empty next 7 days, stale trend scan, competitors not checked, results missing).
+* **Voice**: `integrations/voice/stt.py` loads faster-whisper lazily (`VOICE_STT*`
+  settings), one transcription at a time, in a thread, under `GPUManager.use("text")`
+  only on CUDA. Audio goes to a temp dir that is deleted after use; only the text
+  length is audited. The frontend `useVoiceInput` asks `/voice/status` once and
+  records with `MediaRecorder` (≤ `max_seconds`) or uses the browser's speech API.
+* **Bubbles / confetti**: bubbles show `workerActivity` (the agent's own progress
+  message); `Celebration` reacts only to a new `postSignal` with `ok` (real
+  `post.published`), skips the pieces for reduced motion.
+
 Error codes returned to clients: `AI_NOT_CONFIGURED` (503), `AI_TIMEOUT` (504),
 `AI_RATE_LIMITED` (429), `AI_BAD_RESPONSE` (502), `AI_PROVIDER_ERROR` (502).
 Messages never contain the vendor name, prompts or keys (unit-tested).
