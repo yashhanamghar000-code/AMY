@@ -128,8 +128,9 @@ try {
     & ".venv\Scripts\python.exe" -m scripts.check_local_ai
     $code = $LASTEXITCODE
 } finally { Pop-Location }
-if ($code -ne 0) { Fail "A model check failed (see above)." }
+if ($code -ne 0) { Fail "A model check failed (see above). Noise or blank images are rejected automatically: update the NVIDIA driver and keep ComfyUI's own PyTorch." }
 
 Write-Host ""
 Write-Host "All done. Test poster: $Backend\storage\model-check\poster.png" -ForegroundColor Green
+Write-Host "The image passed the automatic noise/blank check; still open it once and look at it."
 Write-Host "Start AMY with AMY-Deployment\scripts\windows\start_amy.bat and open http://127.0.0.1:5173/create"

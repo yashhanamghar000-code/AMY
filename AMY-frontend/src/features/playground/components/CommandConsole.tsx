@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
+import { Link } from "../../../app/router";
+import { assetUrl } from "../../../services/api/creative";
+
 import { QUICK_COMMANDS } from "../../../constants/agents";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useCommandCenter } from "../../../contexts/CommandCenterContext";
@@ -34,9 +37,19 @@ export function CommandConsole() {
     <section className="pg-console" aria-label="Give AMY a task">
       <div className="console-log" aria-live="polite">
         {replies.map((m, i) => (
-          <p key={`${i}-${m.text}`}>
-            <span>amy</span> {m.text}
-          </p>
+          <div key={`${i}-${m.text}`}>
+            <p>
+              <span>amy</span> {m.text}
+            </p>
+            {m.poster && (
+              <div className="console-poster">
+                <img src={assetUrl(m.poster.assetId, "png")} alt="Finished poster" />
+                <Link to={`/create?post=${encodeURIComponent(m.poster.postId)}`} className="px-btn">
+                  Edit poster
+                </Link>
+              </div>
+            )}
+          </div>
         ))}
       </div>
       <form

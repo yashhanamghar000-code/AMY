@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { Link } from "../../app/router";
+
 import { Badge, cleanList, errorMessage, ListField, Notice, TextArea, TextField } from "../../components/ui/Form";
 import { env } from "../../config/env";
 import { useAuth } from "../../contexts/AuthContext";
@@ -172,6 +174,11 @@ export function PostEditor({
           <button className="btn btn-danger" type="button" onClick={reject} disabled={!!busy}>
             Request changes
           </button>
+        )}
+        {post.image_asset_id && EDITABLE.has(post.status) && can("edit_posts") && (
+          <Link className="btn" to={`/create?post=${encodeURIComponent(post.id)}`}>
+            Edit poster
+          </Link>
         )}
         {EDITABLE.has(post.status) && can("run_agents") && (
           <button className="btn" type="button" onClick={() => void image()} disabled={!!busy}>

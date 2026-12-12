@@ -209,6 +209,13 @@ async def create_poster(
 
         await progress("Painting the background image", 45)
         width, height = GENERATION_SIZES[options.ratio]
+
+        async def painting(step: int, total: int) -> None:
+            # 45 % -> 78 % while the sampler runs ("step 2 of 4").
+            await progress(
+                f"Painting the background image (step {step} of {total})",
+                45 + int(33 * step / max(total, 1)),
+            )
         result = await get_ai_manager().generate_image(
             prompt=prompt.positive,
             output_path=work / "background.png",
@@ -218,6 +225,7 @@ async def create_poster(
                 negative_prompt=prompt.negative,
                 seed=options.seed,
                 style=prompt.style,
+                progress=painting,
             ),
         )
 

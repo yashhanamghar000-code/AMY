@@ -7,13 +7,17 @@ Thin async client for the ComfyUI HTTP API.
 * ``POST /free``                   - unload models / free VRAM
 * ``GET  /system_stats``           - GPU name and VRAM
 * ``GET  /object_info/<node>``     - installed checkpoints
+* ``WS   /ws?clientId=``           - live sampler progress (best effort)
 
 Nothing here logs prompts.
 """
 
 import asyncio
+import contextlib
+import json
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import uuid4
 
@@ -115,6 +119,51 @@ class ComfyUIClient:
                 raise AITimeoutError("The image took too long to generate.")
             await asyncio.sleep(poll_seconds)
 
+    def ws_url(self) -> str:
+        scheme = "wss" if self.base_url.startswith("https") else "ws"
+        host = self.base_url.split("://", 1)[-1]
+        return f"{scheme}://{host}/ws?clientId={self.client_id}"
+
+    async def watch_progress(
+        self,
+        callback: Callable[[int, int], Awaitable[None]],
+        run: dict[str, str],
+    ) -> None:
+        """Forward ComfyUI's ``progress`` messages for one run to ``callback``.
+
+        Start it *before* :meth:`queue` so no step is missed, then put the
+        returned id into ``run["prompt_id"]``; messages of other runs are
+        ignored from then on.
+
+        Best effort: if the websocket cannot be opened (old ComfyUI, proxy,
+        missing library) the image is still generated, just without steps.
+        Run it as a task next to :meth:`wait` and cancel it afterwards.
+        """
+
+        try:
+            from websockets.asyncio.client import connect
+        except ImportError:  # pragma: no cover - library ships with uvicorn[standard]
+            return
+        try:
+            try:
+                conn = connect(self.ws_url(), open_timeout=5, max_size=2**20, proxy=None)
+            except TypeError:  # websockets < 15 has no proxy option
+                conn = connect(self.ws_url(), open_timeout=5, max_size=2**20)
+            async with conn as ws:
+                last = None
+                async for raw in ws:
+                    if not isinstance(raw, str):
+                        continue  # binary preview frames
+                    step = parse_progress(raw, run.get("prompt_id"))
+                    if step and step != last:
+                        last = step
+                        with contextlib.suppress(Exception):
+                            await callback(*step)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.debug("Image progress stream unavailable.")
+
     async def download(self, image: dict[str, Any]) -> bytes:
         params = {
             "filename": image.get("filename", ""),
@@ -157,6 +206,27 @@ def _error_message(status: dict[str, Any]) -> str:
             details = message[1] or {}
             return f"{details.get('exception_type', '')}: {details.get('exception_message', '')}"
     return "execution error"
+
+
+def parse_progress(raw: str, prompt_id: str | None) -> tuple[int, int] | None:
+    """``(step, total)`` from a ComfyUI websocket message (for ``prompt_id`` if given)."""
+
+    try:
+        message = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(message, dict) or message.get("type") != "progress":
+        return None
+    data = message.get("data") or {}
+    if prompt_id and data.get("prompt_id") not in (None, prompt_id):
+        return None
+    try:
+        value, total = int(data["value"]), int(data["max"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if total <= 0:
+        return None
+    return max(0, min(value, total)), total
 
 
 def first_image(entry: dict[str, Any], output_node: str | None = None) -> dict[str, Any]:

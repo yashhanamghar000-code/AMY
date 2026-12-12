@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Link } from "../../app/router";
+import { Link, useRouter } from "../../app/router";
 import { errorMessage, ListField, Notice, TextArea, TextField } from "../../components/ui/Form";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCommandCenter } from "../../contexts/CommandCenterContext";
 import { editPost, getPost } from "../../services/api/content";
-import { assetUrl, generatePoster, getCreativeOptions, renderPoster, startCampaign } from "../../services/api/creative";
+import {
+  assetUrl,
+  generatePoster,
+  getAsset,
+  getCreativeOptions,
+  renderPoster,
+  startCampaign,
+} from "../../services/api/creative";
 import type { Post } from "../../types/content";
 import type { CreativeOptions, CreativeResult, ModelStatus, PosterFormat, ResearchSummary } from "../../types/creative";
 import { waitForTask } from "../../utils/waitForTask";
@@ -91,6 +98,46 @@ export function CreatePage() {
   const [poster, setPoster] = useState<PosterView | null>(null);
   const [busy, setBusy] = useState<"" | "post" | "render" | "image">("");
   const [notice, setNotice] = useState("");
+
+  // Opened from Posts / the Playground chat: /create?post=<id> edits that post's poster.
+  const { search } = useRouter();
+  const openPostId = search.get("post");
+  useEffect(() => {
+    if (!openPostId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const loaded = await getPost(openPostId);
+        if (cancelled) return;
+        setPost(loaded);
+        setTopic((current) => current || loaded.title || "");
+        if (loaded.image_asset_id) {
+          const asset = await getAsset(loaded.image_asset_id);
+          if (cancelled) return;
+          if (asset.asset_type === "poster" && asset.poster) {
+            setPoster({
+              assetId: asset.id,
+              postId: loaded.id,
+              headline: asset.poster.headline ?? "",
+              subtitle: asset.poster.subtitle ?? "",
+              cta: asset.poster.cta ?? "",
+              layout: asset.poster.layout ?? "bottom_band",
+              ratio: asset.poster.ratio ?? "1:1",
+              version: 0,
+            });
+            if (asset.poster.style) setStyle(asset.poster.style);
+          } else {
+            setNotice("This post has an older image without editable text. Use “Create poster” to make one.");
+          }
+        }
+      } catch (err) {
+        if (!cancelled) setError(errorMessage(err));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [openPostId]);
 
   useEffect(() => {
     getCreativeOptions()
@@ -190,17 +237,19 @@ export function CreatePage() {
   };
 
   const newImage = async () => {
-    if (!poster) return;
+    const postId = poster?.postId ?? post?.id;
+    if (!postId) return;
+    const base = poster ?? { ratio, layout, headline: "", subtitle: "", cta: "", version: 0 };
     setBusy("image");
     setNotice("Creating a new image. This can take a minute…");
     try {
-      const { task_id } = await generatePoster(poster.postId, {
-        aspect_ratio: poster.ratio,
-        layout: poster.layout,
+      const { task_id } = await generatePoster(postId, {
+        aspect_ratio: base.ratio,
+        layout: base.layout,
         style,
-        headline: poster.headline,
-        subtitle: poster.subtitle,
-        cta: poster.cta,
+        headline: base.headline || undefined,
+        subtitle: base.subtitle || undefined,
+        cta: base.cta || undefined,
         seed: Math.floor(Math.random() * 2_000_000_000),
       });
       const task = await waitForTask(task_id, LONG_TASK_MS);
@@ -209,7 +258,7 @@ export function CreatePage() {
       }
       const result = (task.result as { agents?: { creative?: { result?: CreativeResult } } })?.agents?.creative?.result;
       if (result?.asset_id) {
-        setPoster({ ...posterView(result, poster.ratio, poster.layout), version: poster.version + 1 });
+        setPoster({ ...posterView(result, base.ratio, base.layout), version: base.version + 1 });
       }
       setNotice("New image created.");
     } catch (err) {
@@ -385,6 +434,11 @@ export function CreatePage() {
                   <button className="btn btn-primary" type="button" onClick={() => void savePost()} disabled={!!busy}>
                     {busy === "post" ? "Saving…" : "Save post"}
                   </button>
+                  {!poster && canRun && (
+                    <button className="btn" type="button" onClick={() => void newImage()} disabled={!!busy || modelsDown}>
+                      {busy === "image" ? "Creating poster…" : "Create poster"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -416,7 +470,7 @@ export function CreatePage() {
             </div>
           )}
 
-          {!progress && !poster && (
+          {!progress && !poster && !post && (
             <div className="panel card empty-state">
               <p className="muted">
                 Enter a topic and AMY will search the web, read the best pages, write a post in your brand voice and design a

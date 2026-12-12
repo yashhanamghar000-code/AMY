@@ -56,6 +56,11 @@ export interface PosterAsset {
   created_at?: number;
 }
 
+/** GET /assets/{id}: what the editor needs (no storage paths). */
+export interface AssetDetails extends Omit<PosterAsset, "formats"> {
+  formats: PosterFormat[];
+}
+
 /** Result of the creative agent inside a task. */
 export interface CreativeResult {
   asset_id: string;

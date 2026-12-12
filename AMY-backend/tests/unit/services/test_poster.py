@@ -75,3 +75,17 @@ def test_prompt_manager_validation():
     assert prompt_manager.validate({"n": 1, "items": ["a"]}, schema) == []
     assert prompt_manager.validate({"n": "1", "items": [2], "extra": 1}, schema)
     assert prompt_manager.extract_json('Sure!\n```json\n{"a": 1}\n```') == {"a": 1}
+
+
+def test_image_brief_loses_text_requests_but_keeps_the_scene():
+    from app.services.image_prompt_builder import build_image_prompt, clean_brief
+
+    assert clean_brief('A poster with the headline "Ship faster" over a warehouse, soft light') == (
+        "a warehouse, soft light"
+    )
+    assert "logo" not in clean_brief("team in an office showing the logo of Acme, warm light")
+    assert clean_brief("the team's desk at dawn") == "the team's desk at dawn"
+    prompt = build_image_prompt("a lighthouse at dawn", style="cinematic")
+    assert prompt.positive.startswith("a lighthouse at dawn, cinematic photograph")
+    assert "no text" in prompt.positive
+    assert "typography" in prompt.negative and "logo" in prompt.negative

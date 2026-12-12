@@ -160,6 +160,18 @@ Poppins fonts (OFL), text colour by contrast, auto-fit. Stored as a `poster`
 asset with `formats{png,jpg,svg}` and `background_asset_id`; re-render
 (`POST /creative/posters/{id}/render`) reuses the background (CPU only).
 
+The image brief is one concrete scene (subject, action, setting, light, camera);
+`clean_brief` removes quoted words and requests for text/logos/charts before
+SDXL sees it, and the negative prompt excludes typography and signage.
+Every ComfyUI image passes `app/ai/image_quality.assess` (neighbour-pixel
+correlation at two scales, mean and contrast): noise, black or flat frames
+are retried once with a new seed, then `AIBadImageError` is raised. While the
+sampler runs, ComfyUI websocket `progress` messages become
+`ImageOptions.progress(step, total)` → `agent.progress` "step x of y" events
+(best effort; no websocket = no steps, image still produced).
+`GET /assets/{id}` returns editor details (no storage keys/prompts); the
+frontend opens a post's poster with `/create?post=<id>`.
+
 #### Campaign task
 
 `POST /creative/campaigns` → task type `CAMPAIGN`, plan `research → content →

@@ -2,12 +2,15 @@
  * Command-center state as a pure reducer (easy to unit test, no library).
  */
 
+import { AGENTS, INTENT_PIPELINES } from "../constants/agents";
 import type { AgentId } from "../types/agents";
 import type { Activity, ChatMessage, SystemState } from "../types/chat";
 import { getTime } from "../utils/time";
 
 export interface CommandCenterState {
   activeAgent: AgentId | null;
+  /** Backend intent of the running task (e.g. CAMPAIGN). */
+  activeIntent: string | null;
   systemState: SystemState;
   activeTaskId: string | null;
   listening: boolean;
@@ -20,11 +23,28 @@ export type CommandCenterAction =
   | { type: "command/sent"; text: string; guessedAgent: AgentId; agentName: string }
   | { type: "command/accepted"; taskId: string; agent: AgentId | null; agentName: string; intent: string }
   | { type: "command/failed"; message: string }
-  | { type: "task/finished"; taskId: string; status: string; detail?: string }
+  | { type: "task/step"; taskId: string; agent: string }
+  | {
+      type: "task/finished";
+      taskId: string;
+      status: string;
+      detail?: string;
+      poster?: { assetId: string; postId: string } | null;
+    }
   | { type: "voice/listening"; listening: boolean }
   | { type: "voice/error"; message: string }
   | { type: "live/status"; connected: boolean }
   | { type: "activity/add"; agent: string; text: string };
+
+const STEP_TEXT: Partial<Record<AgentId, string>> = {
+  research: "Research agent is searching the web and reading sources…",
+  content: "Content agent is writing the post in your brand voice…",
+  creative: "Creative agent is designing the poster…",
+};
+
+function agentLabel(id: AgentId): string {
+  return AGENTS.find((a) => a.id === id)?.name ?? id;
+}
 
 let nextId = 1;
 function activity(agent: string, text: string): Activity {
@@ -35,6 +55,7 @@ function activity(agent: string, text: string): Activity {
 export function createInitialState(): CommandCenterState {
   return {
     activeAgent: null,
+    activeIntent: null,
     systemState: "READY",
     activeTaskId: null,
     listening: false,
@@ -71,13 +92,17 @@ export function commandCenterReducer(
       };
 
     case "command/accepted": {
-      const text = action.agent
-        ? `${action.agentName} Agent activated. Task ${action.taskId} is now running.`
-        : `I understood the request (task ${action.taskId}), but no specialist agent handles it yet.`;
+      const pipeline = INTENT_PIPELINES[action.intent as keyof typeof INTENT_PIPELINES];
+      const text = pipeline
+        ? `Starting a ${pipeline.label}: ${pipeline.agents.map(agentLabel).join(" → ")}. I'll tell you as each step starts.`
+        : action.agent
+          ? `${action.agentName} Agent activated. Task ${action.taskId} is now running.`
+          : `I understood the request (task ${action.taskId}), but no specialist agent handles it yet.`;
 
       return {
         ...state,
-        activeAgent: action.agent,
+        activeAgent: action.agent ?? pipeline?.agents[0] ?? null,
+        activeIntent: action.intent,
         activeTaskId: action.taskId,
         systemState: "WORKING",
         messages: [...state.messages, { sender: "amy", text }],
@@ -92,27 +117,48 @@ export function commandCenterReducer(
       return {
         ...state,
         activeAgent: null,
+        activeIntent: null,
         activeTaskId: null,
         systemState: "ERROR",
         messages: [...state.messages, { sender: "amy", text: action.message }],
         activities: [activity("AMY", "Command failed."), ...state.activities],
       };
 
+    case "task/step": {
+      const id = AGENTS.find((a) => a.id === action.agent)?.id;
+      if (action.taskId !== state.activeTaskId || !id || id === state.activeAgent) {
+        return state;
+      }
+      const text = STEP_TEXT[id] ?? `${agentLabel(id)} agent is working…`;
+      return {
+        ...state,
+        activeAgent: id,
+        messages: [...state.messages, { sender: "amy", text }],
+      };
+    }
+
     case "task/finished": {
       if (action.taskId !== state.activeTaskId) {
         return state;
       }
       const ok = action.status === "COMPLETED";
+      const campaign = state.activeIntent === "CAMPAIGN";
+      const poster = ok && action.poster ? action.poster : undefined;
       const text = ok
-        ? `Task ${action.taskId} completed.`
+        ? campaign
+          ? poster
+            ? "Your campaign is ready: research, a post draft and a poster. Review them before anything is published."
+            : "Your campaign finished. The post draft is waiting for review in Posts."
+          : `Task ${action.taskId} completed.`
         : `Task ${action.taskId} ended with status ${action.status}${action.detail ? `: ${action.detail}` : "."}`;
 
       return {
         ...state,
         activeAgent: null,
+        activeIntent: null,
         activeTaskId: null,
         systemState: ok ? "COMPLETED" : "ERROR",
-        messages: [...state.messages, { sender: "amy", text }],
+        messages: [...state.messages, poster ? { sender: "amy", text, poster } : { sender: "amy", text }],
         activities: [activity("AMY", text), ...state.activities],
       };
     }

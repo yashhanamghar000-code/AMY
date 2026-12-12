@@ -41,11 +41,32 @@ STYLES: dict[str, str] = {
     "bold": "bold vibrant colors, dynamic composition, high contrast, energetic",
     "product": "studio product photography, clean background, dramatic lighting, sharp focus",
     "illustration": "modern vector illustration, flat colors, friendly, editorial style",
+    "people": "candid documentary photo of real people at work, natural expressions, "
+    "shallow depth of field, warm natural light",
+    "isometric": "clean isometric 3d illustration, soft shadows, pastel palette, miniature scene",
+    "cinematic": "cinematic photograph, dramatic rim lighting, rich contrast, 35mm film look",
+    "flatlay": "top-down flat lay photograph on a clean desk, neatly arranged objects, soft daylight",
 }
 
+STYLE_LABELS: dict[str, str] = {
+    "corporate": "Corporate photo",
+    "tech": "Technology",
+    "minimal": "Minimal",
+    "bold": "Bold colours",
+    "product": "Product shot",
+    "illustration": "Illustration",
+    "people": "People at work",
+    "isometric": "Isometric 3D",
+    "cinematic": "Cinematic",
+    "flatlay": "Flat lay",
+}
+
+# The composer draws the real text and logo, so the picture must have none.
 DEFAULT_NEGATIVE = (
-    "text, letters, words, watermark, logo, signature, caption, blurry, low quality, "
-    "distorted, deformed hands, extra fingers, cropped, jpeg artifacts, nsfw"
+    "text, letters, words, typography, writing, title, caption, label, signage, sign, "
+    "watermark, logo, brand name, trademark, signature, numbers, chart, infographic, "
+    "screen with text, user interface, blurry, low quality, distorted, deformed hands, "
+    "extra fingers, cropped, jpeg artifacts, nsfw"
 )
 
 

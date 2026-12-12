@@ -61,6 +61,7 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | POST | `/content/{id}/review` | DRAFT → REVIEW | edit_posts |
 | POST | `/content/{id}/approve`, `/content/{id}/reject` | approve / request changes (→ DRAFT with note) | approve_posts |
 | GET/POST | `/creative`, `/creative/generate` | assets / `{post_id}` → image task | read / run_agents |
+| GET | `/assets/{id}` | asset details for the editor (type, size, poster text, format names; no storage keys or prompts) | read |
 | GET | `/assets/{id}/file` | image bytes (sandbox CSP) | read |
 | GET | `/linkedin/status` · POST `/linkedin/connect` · DELETE `/linkedin/connection` | per-workspace connection (OAuth or demo) | read / manage_linkedin |
 | GET | `/linkedin/oauth/callback` | LinkedIn redirect (signed state) | — |

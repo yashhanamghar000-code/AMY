@@ -68,6 +68,12 @@ async def check_image(s: Settings, headline: str) -> Path:
     seconds = time.perf_counter() - start
     print(f"  image:   {result.file_path} ({result.width}x{result.height}, seed {result.seed})")
     print(f"  time:    {seconds:.1f}s")
+    from app.ai.image_quality import assess_file
+
+    report = assess_file(result.file_path)
+    # The provider already rejects noise/black/blank images (AIBadImageError).
+    print(f"  quality: {'ok' if report.ok else report.reason} "
+          f"(neighbour correlation {report.correlation:.2f}, contrast {report.stddev:.0f})")
 
     from PIL import Image
 

@@ -146,3 +146,38 @@ def test_logo_upload_rejects_bad_files(account):
     assert bad.json()["error"]["code"] == "LOGO_INVALID"
     big = _upload(account, b"0" * (2 * 1024 * 1024 + 10))
     assert big.json()["error"]["code"] == "LOGO_TOO_LARGE"
+
+
+def test_asset_details_for_the_editor(account, make_account):
+    onboard(account)
+    task = _campaign(account, headline="Forecast smarter")
+    asset_id = task["result"]["agents"]["creative"]["result"]["asset_id"]
+    data = account.get(f"/api/v1/assets/{asset_id}").json()["data"]
+    assert data["asset_type"] == "poster"
+    assert data["poster"]["headline"] == "Forecast smarter"
+    assert data["formats"] == ["jpg", "png", "svg"]
+    assert "storage_key" not in data and "image_prompt" not in data
+
+    other = make_account("viewer2@other.test", "Other Co")
+    onboard(other, company_name="Other Co")
+    assert other.get(f"/api/v1/assets/{asset_id}").status_code == 404
+
+
+def test_campaign_reports_image_steps(account):
+    onboard(account)
+    events = []
+    from app import events as event_bus
+
+    original = event_bus.publish
+
+    async def spy(event, workspace_id=None):
+        events.append(event)
+        return await original(event, workspace_id)
+
+    event_bus.publish = spy
+    try:
+        _campaign(account)
+    finally:
+        event_bus.publish = original
+    messages = [e.get("message", "") for e in events if e.get("type") == "agent.progress"]
+    assert "Painting the background image (step 4 of 4)" in messages

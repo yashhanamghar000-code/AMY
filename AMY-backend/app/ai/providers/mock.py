@@ -92,6 +92,9 @@ class MockImageProvider(ImageProvider):
         output_path = output_path.with_suffix(".png")
         output_path.parent.mkdir(parents=True, exist_ok=True)
         seed = options.seed if options.seed is not None else _seed_from(prompt)
+        if options.progress:  # same "step x of y" events as the real model
+            for step in range(1, 5):
+                await options.progress(step, 4)
         draw_abstract_background(output_path, options.width, options.height, seed)
         return ImageResult(
             file_path=str(output_path),

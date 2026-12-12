@@ -73,6 +73,21 @@ class AIResponseError(AIProviderError):
         )
 
 
+class AIBadImageError(AIResponseError):
+    """The image model finished, but the picture is noise, black or blank."""
+
+    def __init__(
+        self,
+        message: str = (
+            "The image model returned a broken image (noise or a blank frame) twice. "
+            "This usually means the GPU driver or PyTorch on the image machine needs "
+            "attention - see the local AI setup guide."
+        ),
+    ) -> None:
+        super().__init__(message)
+        self.code = "AI_BAD_IMAGE"
+
+
 # Errors worth retrying at the manager level.
 TRANSIENT_ERRORS = (
     AITimeoutError,

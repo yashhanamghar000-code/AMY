@@ -1,5 +1,6 @@
 import { env } from "../../config/env";
 import type {
+  AssetDetails,
   CampaignInput,
   CreativeOptions,
   ModelStatus,
@@ -10,6 +11,8 @@ import type {
 import { apiRequest, getApiWorkspace } from "./client";
 
 export const getCreativeOptions = () => apiRequest<CreativeOptions>("/creative/options");
+
+export const getAsset = (assetId: string) => apiRequest<AssetDetails>(`/assets/${encodeURIComponent(assetId)}`);
 
 export const listCreativeAssets = () => apiRequest<PosterAsset[]>("/creative");
 

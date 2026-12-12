@@ -184,6 +184,8 @@ class Settings(BaseSettings):
     image_cfg: float | None = None
     # 1.0 = SDXL native sizes (~1 megapixel). Lower (e.g. 0.75) on small GPUs.
     image_resolution_scale: float = 1.0
+    # Reject noise / black / blank images (broken GPU setup) and retry once.
+    image_quality_check: bool = True
 
     # One GPU: unload one model before the other runs.
     gpu_sequential_loading: bool = True

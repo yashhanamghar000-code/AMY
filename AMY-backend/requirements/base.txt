@@ -14,6 +14,8 @@ pydantic>=2.10,<3
 pydantic-settings>=2.7,<3
 
 httpx>=0.28,<1
+# ComfyUI live progress ("step 2 of 4"); also installed by uvicorn[standard]
+websockets>=13,<16
 
 # AI providers (see app/ai). Default is local: Ollama (text) + ComfyUI
 # (images), both reached over HTTP with httpx - no vendor SDK needed.

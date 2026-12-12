@@ -32,9 +32,14 @@ Rules:
 - headline: max 10 words, concrete benefit, no hashtags, no emojis
 - subtitle: max 18 words, supports the headline
 - cta: 2-4 words (e.g. "Book a demo")
-- image_brief: one or two sentences describing a photo or illustration
-  that fits the post. Describe scene, subject, mood, colours and camera
-  angle. The image must contain NO text, letters, logos or screens with text.
+- image_brief: ONE concrete scene a photographer could shoot, in one
+  sentence of 15-35 words, in this order: main subject, what it is doing,
+  the setting, lighting, camera angle/lens. Example: "a warehouse worker
+  scanning a parcel between tall shelves, modern distribution centre,
+  soft morning light through skylights, low-angle wide shot".
+  Use plain visual nouns, not abstract ideas ("growth", "synergy").
+  Never ask for text, words, signs, labels, charts, screens or logos in
+  the picture, and never put words in quotes.
 - Do not invent numbers or claims that are not in the post."""
 
 

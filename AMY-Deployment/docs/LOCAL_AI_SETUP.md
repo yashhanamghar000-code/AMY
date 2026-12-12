@@ -36,6 +36,13 @@ runs the real inference check. Safe to re-run. **Open
 > NVIDIA driver (`nvidia-smi` shows CUDA 13.0+). Do not replace their PyTorch
 > with an older CUDA build: ComfyUI then runs without errors but every image
 > is pure coloured noise.
+>
+> AMY now checks every generated image (`IMAGE_QUALITY_CHECK=true`, default):
+> noise, an almost black frame or a single flat colour is retried once with a
+> new seed, then the request fails with "The image model returned a broken
+> image…". The model check (`python -m scripts.check_local_ai`) prints the
+> result as `quality: ok`. It is a sanity check, not a judge of taste: still
+> look at the image once.
 
 ## 1. Requirements
 

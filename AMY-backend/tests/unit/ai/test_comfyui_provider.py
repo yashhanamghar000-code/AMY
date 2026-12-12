@@ -2,32 +2,46 @@
 
 import io
 import json
+import random
 
 import httpx
 import pytest
 from PIL import Image
 
-from app.ai.exceptions import AIModelUnavailableError
+from app.ai.exceptions import AIBadImageError, AIModelUnavailableError
 from app.ai.gpu_manager import GPUManager
 from app.ai.interfaces import ImageOptions
-from app.ai.providers.comfyui.comfyui_client import ComfyUIClient
+from app.ai.providers.comfyui.comfyui_client import ComfyUIClient, parse_progress
 from app.ai.providers.comfyui.image_workflow_manager import ImageWorkflowManager
 from app.ai.providers.comfyui.provider import ComfyUIImageProvider, snap
 from app.core.config import Settings
 
 
-def png_bytes(w=8, h=8):
+def png_bytes(w=64, h=64):
+    """A smooth gradient: passes the image quality check."""
+    image = Image.new("RGB", (w, h))
+    image.putdata([(x * 4 % 256, y * 4 % 256, 128) for y in range(h) for x in range(w)])
     out = io.BytesIO()
-    Image.new("RGB", (w, h), "red").save(out, "PNG")
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+def noise_png_bytes(w=64, h=64):
+    rng = random.Random(3)
+    image = Image.new("RGB", (w, h))
+    image.putdata([tuple(rng.randrange(256) for _ in range(3)) for _ in range(w * h)])
+    out = io.BytesIO()
+    image.save(out, "PNG")
     return out.getvalue()
 
 
 class FakeComfy:
     """Queue -> history -> view. ``fail_first`` makes the first run OOM."""
 
-    def __init__(self, fail_first=None, reject=None):
+    def __init__(self, fail_first=None, reject=None, bad_images=0):
         self.fail_first = fail_first
         self.reject = reject
+        self.bad_images = bad_images  # first N downloads are colour noise
         self.prompts: list[dict] = []
         self.freed = 0
 
@@ -60,6 +74,9 @@ class FakeComfy:
             )
         if path == "/view":
             assert request.url.params["filename"] == "AMY_1.png"
+            if self.bad_images > 0:
+                self.bad_images -= 1
+                return httpx.Response(200, content=noise_png_bytes())
             return httpx.Response(200, content=png_bytes())
         if path == "/free":
             self.freed += 1
@@ -155,3 +172,48 @@ async def test_gpu_manager_releases_other_model_on_switch(monkeypatch):
         pass
     assert released == ["text", "image"]
     assert manager.state()["active"] is None
+
+
+async def test_noise_image_is_retried_with_a_new_seed(tmp_path):
+    fake = FakeComfy(bad_images=1)
+    result = await make(fake).generate_image("x", tmp_path / "bg", ImageOptions(seed=42))
+    assert len(fake.prompts) == 2
+    assert fake.prompts[1]["3"]["inputs"]["seed"] != 42
+    assert result.seed == fake.prompts[1]["3"]["inputs"]["seed"]
+
+
+async def test_noise_twice_raises_a_clear_error(tmp_path):
+    fake = FakeComfy(bad_images=2)
+    with pytest.raises(AIBadImageError) as info:
+        await make(fake).generate_image("x", tmp_path / "bg")
+    assert "GPU driver" in info.value.message
+    assert len(fake.prompts) == 2
+
+
+async def test_quality_check_can_be_switched_off(tmp_path):
+    fake = FakeComfy(bad_images=2)
+    await make(fake, image_quality_check=False).generate_image("x", tmp_path / "bg")
+    assert len(fake.prompts) == 1
+
+
+async def test_progress_callback_is_optional_and_best_effort(tmp_path):
+    # No websocket server in the fake: the image must still be produced.
+    steps = []
+
+    async def progress(step, total):
+        steps.append((step, total))
+
+    result = await make(FakeComfy()).generate_image(
+        "x", tmp_path / "bg", ImageOptions(progress=progress)
+    )
+    assert result.file_path.endswith(".png")
+
+
+def test_parse_progress_messages():
+    msg = json.dumps({"type": "progress", "data": {"value": 2, "max": 4, "prompt_id": "p1"}})
+    assert parse_progress(msg, "p1") == (2, 4)
+    assert parse_progress(msg, None) == (2, 4)
+    assert parse_progress(msg, "other") is None
+    assert parse_progress(json.dumps({"type": "status", "data": {}}), "p1") is None
+    assert parse_progress("not json", "p1") is None
+    assert parse_progress(json.dumps({"type": "progress", "data": {"value": 1, "max": 0}}), None) is None

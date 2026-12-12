@@ -20,6 +20,26 @@ async def list_assets(ctx: WorkspaceContext = Depends(require("read"))):
 
 MIME = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml"}
 
+# What the editor needs; storage keys and prompts stay on the server.
+PUBLIC_FIELDS = (
+    "id", "post_id", "asset_type", "mime_type", "width", "height",
+    "background_asset_id", "poster", "concept", "created_at",
+)
+
+
+def public_asset(asset: dict) -> dict:
+    out = {k: asset.get(k) for k in PUBLIC_FIELDS if k in asset}
+    out["formats"] = sorted((asset.get("formats") or {}).keys())
+    return out
+
+
+@router.get("/{asset_id}")
+async def asset_details(asset_id: str, ctx: WorkspaceContext = Depends(require("read"))):
+    asset = await get_store().get_asset(asset_id)
+    if asset is None:
+        raise not_found("Asset")
+    return {"success": True, "data": public_asset(asset)}
+
 
 @router.get("/{asset_id}/file")
 async def asset_file(

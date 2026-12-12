@@ -25,6 +25,7 @@ import {
 import type { AgentView } from "../types/agents";
 import type { Task, TaskEvent } from "../types/tasks";
 import { detectAgent } from "../utils/detectAgent";
+import { readCampaignResult } from "../features/create/campaignResult";
 
 export type TaskEventListener = (event: TaskEvent) => void;
 
@@ -62,6 +63,9 @@ export function CommandCenterProvider({ children }: { children: ReactNode }) {
         url: workspaceSocketUrl(workspaceId),
         onEvent: (event) => {
           listeners.current.forEach((listener) => listener(event));
+          if (event.type === "agent.started" && event.task_id && event.agent) {
+            dispatch({ type: "task/step", taskId: event.task_id, agent: event.agent });
+          }
           if (event.task_id) {
             setRefreshKey((key) => key + 1);
           }
@@ -72,11 +76,13 @@ export function CommandCenterProvider({ children }: { children: ReactNode }) {
   );
 
   const onFinished = useCallback((task: Task) => {
+    const { poster } = readCampaignResult(task);
     dispatch({
       type: "task/finished",
       taskId: task.id,
       status: task.status,
       detail: task.error ?? undefined,
+      poster: poster ? { assetId: poster.asset_id, postId: poster.post_id } : null,
     });
   }, []);
 

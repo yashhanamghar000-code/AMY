@@ -6,6 +6,7 @@ Business code (agents, services) depends only on these types and on
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,9 @@ class ImageResult:
     seed: int | None = None
 
 
+ImageProgress = Callable[[int, int], Awaitable[None]]
+
+
 @dataclass(frozen=True)
 class ImageOptions:
     """Generation parameters. Providers ignore what they cannot use."""
@@ -62,6 +66,8 @@ class ImageOptions:
     steps: int | None = None
     cfg: float | None = None
     style: str | None = None
+    #: optional ``await progress(step, total)`` while the image is painted
+    progress: "ImageProgress | None" = field(default=None, compare=False, repr=False)
 
 
 class AIProvider(ABC):

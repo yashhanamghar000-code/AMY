@@ -46,6 +46,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 | 26 | Research engine (search, page extraction, SSRF guard, only fetched sources cited) | ✅ offline · 🟡 live web | unit tests |
 | 27 | Posters: 4 layouts, 5 LinkedIn ratios, brand colours/logo, PNG/JPG/SVG, re-render | ✅ | unit + integration tests, visual check |
 | 28 | Campaign task, model status API, logo upload; Create page, AI models settings, brand assets UI | ✅ | 139 backend tests, 36 frontend tests, build, Playwright walkthrough (mock) |
+| 29 | Group A polish: bad-image guard (noise/black/blank → retry once, then clear error), campaign chat steps + poster preview, one-scene image briefs + 4 new styles + text stripped from briefs, "Edit poster" from Posts/chat (`GET /assets/{id}`), live "step x of y" image progress (ComfyUI websocket, best effort) | ✅ mock/fake servers · 🟡 websocket progress + new prompts on real GPU | 152 backend tests, 38 frontend tests, build, Playwright (mock) |
 
 ## Remaining legacy items (intentionally not changed)
 * Backend placeholder modules (`app/tools/*`, `app/security/*`, `app/voice/*`,
@@ -88,3 +89,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
 * 2026-12-11 — Correction: the first image run (PyTorch cu126 swap on the old driver)
   produced noise; fixed by the NVIDIA driver update + ComfyUI's original cu130 PyTorch.
   Image output now verified visually. `setup_local_ai.ps1` no longer swaps PyTorch.
+* 2026-12-12 — Group A (polish) implemented: image quality guard in the ComfyUI provider and
+  the model check, campaign messages + poster preview in the Playground chat, better image
+  prompts, Edit poster from Posts, live image steps. Backend 152 tests + ruff, frontend
+  typecheck, 38 tests + build, Playwright (mock) pass. Not yet run on the real GPU.
