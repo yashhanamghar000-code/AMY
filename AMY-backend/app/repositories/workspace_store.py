@@ -35,6 +35,7 @@ RECURRING = "recurring"
 WATCH = "watch"
 COMPETITOR_REPORT = "competitor_report"
 TREND_SCAN = "trend_scan"
+EXPERIMENT = "experiment"
 
 # Kinds whose ``due_at`` column mirrors a field of the document (used by the scheduler).
 DUE_FIELDS = {SCHEDULED_POST: "scheduled_at", RECURRING: "next_run_at"}
@@ -259,6 +260,18 @@ class WorkspaceStore:
 
     async def delete_watch(self, watch_id: str) -> bool:
         return await self._delete(WATCH, watch_id)
+
+    async def add_experiment(self, item: dict[str, Any]) -> dict[str, Any]:
+        return await self._add(EXPERIMENT, item)
+
+    async def list_experiments(self, limit: int = 50) -> list[dict[str, Any]]:
+        return await self._list(EXPERIMENT, limit=limit)
+
+    async def get_experiment(self, experiment_id: str) -> dict[str, Any] | None:
+        return await self._get(EXPERIMENT, experiment_id)
+
+    async def delete_experiment(self, experiment_id: str) -> bool:
+        return await self._delete(EXPERIMENT, experiment_id)
 
     async def add_competitor_report(self, item: dict[str, Any]) -> dict[str, Any]:
         return await self._add(COMPETITOR_REPORT, item)

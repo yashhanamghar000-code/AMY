@@ -233,6 +233,7 @@ Keep the post suitable for LinkedIn.
                     "task_id": task_id,
                     "topic": topic,
                     "research_id": (latest_research or {}).get("id"),
+                    "tone": str(input_data.get("tone") or "").lower() or None,
                     "status": "DRAFT",
                     **result.model_dump(),
                     "created_at": time.time(),

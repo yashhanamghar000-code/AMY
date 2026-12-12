@@ -258,6 +258,21 @@ memory for `manage_models` (admin); never URLs or paths.
   uses only those headlines. Stored as `competitor_report`; `competitors.ready`.
   Mock mode uses example.com demo links (one new per check).
 
+#### Analytics (Group F)
+
+* Source of truth: `post.metrics` typed in by the team (`POST /content/{id}/metrics`,
+  PUBLISHED posts). LinkedIn's analytics API is **not** used: it needs LinkedIn app
+  review and organisation/member analytics scopes that AMY does not have.
+* `services/analytics_service.py` (pure functions, no model): `overview` (totals,
+  engagement rate only over posts with impressions, 12 weekly buckets in the viewer's
+  zone), `insights` (needs ≥ 5 measured posts; groups need ≥ 2 posts; a finding only
+  when the best comparable group is ≥ 20 % above the average; always labelled as a
+  hint), `experiment_result` (two-proportion z-test when both have impressions,
+  |z| ≥ 1.96 → winner; otherwise ≥ 1.5× and ≥ 5 more engagements → "leaning",
+  explicitly indicative).
+* `experiment` records `{name, post_a, post_b}` (max 20). Content posts now store
+  `tone`, used as one of the insight dimensions.
+
 Error codes returned to clients: `AI_NOT_CONFIGURED` (503), `AI_TIMEOUT` (504),
 `AI_RATE_LIMITED` (429), `AI_BAD_RESPONSE` (502), `AI_PROVIDER_ERROR` (502).
 Messages never contain the vendor name, prompts or keys (unit-tested).

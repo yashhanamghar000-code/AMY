@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { AcceptInvitePage } from "../../features/auth/AcceptInvitePage";
 import { LoginPage } from "../../features/auth/LoginPage";
 import { SignupPage } from "../../features/auth/SignupPage";
+import { AnalyticsPage } from "../../features/analytics/AnalyticsPage";
 import { CalendarPage } from "../../features/calendar/CalendarPage";
 import { CreatePage } from "../../features/create/CreatePage";
 import { CreateWorkspacePage } from "../../features/onboarding/CreateWorkspacePage";
@@ -32,6 +33,7 @@ export const routes: readonly AppRoute[] = [
   { path: "/posts", title: "Posts", render: () => <PostsPage /> },
   { path: "/calendar", title: "Calendar", render: () => <CalendarPage /> },
   { path: "/research", title: "Research", render: () => <ResearchPage /> },
+  { path: "/analytics", title: "Analytics", render: () => <AnalyticsPage /> },
   { path: "/settings", title: "Settings", render: () => <SettingsPage /> },
   { path: "/settings/:tab", title: "Settings", render: (p) => <SettingsPage tab={p.tab} /> },
   { path: "/workspaces/new", title: "Add company", render: () => <CreateWorkspacePage /> },

@@ -90,6 +90,8 @@ examples from the audit: `../research/initial-audit/API_REFERENCE.md`
 | GET | `/research?q=&saved=` · GET/PATCH/DELETE `/research/{id}` | research library: summaries (sources, high-quality sources, posts using it); detail with source `quality` {score, label, reasons}; PATCH `{saved, title}` | read / edit_posts |
 | POST/GET | `/research/trends` | trend radar task (`TREND_SCAN`: news for industry + pillars, post ideas tied to a found article) / last 10 scans | run_agents / read |
 | GET/POST | `/competitors/watch` · DELETE `/competitors/watch/{id}` · POST `/competitors/watch/check` · GET `/competitors/reports` | watched public sites (max 10, SSRF-checked); check → `COMPETITOR_WATCH` task; first check is a baseline, later checks report only new headlines | read / run_agents |
+| GET | `/analytics/overview?timezone=` · `/analytics/insights?timezone=` | dashboard (totals, rate from posts with impressions, 12 weekly buckets, posts table) and "what works best" (groups by pillar, type, tone, poster layout, length, hashtags, hook, weekday; ≥ 5 measured posts, groups ≥ 2 posts, call-outs ≥ 20 % above average) — only results typed in by the team | read |
+| GET/POST | `/analytics/experiments` · DELETE `/analytics/experiments/{id}` | A/B poster tests `{post_a, post_b?}` (no B → DRAFT copy of A without picture, `variant_of`); verdict `waiting / winner (two-proportion test, 95 %) / leaning (no impressions, indicative) / too_close / missing` | read / edit_posts |
 | GET | `/notifications` · POST `/notifications/{id}/read`, `/notifications/read-all` | items visible to the member's role + unread count (per-user read state) | read |
 | GET | `/analytics` | counts per workspace | read |
 | GET | `/metrics` (no prefix) | Prometheus metrics | internal |
