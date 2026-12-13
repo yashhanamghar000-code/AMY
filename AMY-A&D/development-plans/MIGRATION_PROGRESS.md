@@ -159,3 +159,10 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   is no longer added to SDXL prompts, the Create page shows "Picture asked for", and
   `scripts.check_local_ai --topic` prints brief, SDXL prompt and image path. Backend 248 tests + ruff,
   frontend typecheck, 73 tests + build, Playwright (mock) pass. Real models not run here (no GPU).
+* 2026-12-13 — Public website + go-live setup. `AMY-frontend/website` (static, `npm run website:build` →
+  `dist-website/`) for aamy.online: hero with the real pixel-office engine fed by a labelled demo replay,
+  team, features, FAQ; Sign in / Get started → app.aamy.online. Engine option `moveCamera: false`.
+  `environments/aamy/.env.example`, `scripts/windows/make_live_env.ps1`, `docs/GO_LIVE_AAMY_ONLINE.md`
+  (Cloudflare Pages + Tunnel). Verified: frontend typecheck, 76 tests, both builds; production compose
+  stack (mock models) behind Host app.aamy.online: signup/login, Secure session cookie, /auth/me,
+  WebSocket 101 for the app origin and 403 for others. Not done here: DNS, Pages upload, tunnel (owner's accounts).

@@ -12,6 +12,8 @@ npm run dev         # http://127.0.0.1:5173, proxies /api and /ws to VITE_API_PR
 npm run typecheck   # tsc --noEmit
 npm test            # vitest run (jsdom)
 npm run build       # typecheck + vite build → dist/
+npm run website:dev    # public website (aamy.online) on :5174
+npm run website:build  # → dist-website/ (static, Cloudflare Pages)
 ```
 
 ## Structure (`src/`)
@@ -65,4 +67,7 @@ npm run build       # typecheck + vite build → dist/
   scheduler (`team.ts` `WORKERS`). Add a character only when the backend has that agent.
   States come only from real events / `GET /tasks` (`agentModel.ts`, `team.ts`); never add fake
   employees, fake activity or random state changes.
+* Website (`website/index.html`, `src/website/`): static page for aamy.online, no API calls; the hero runs the
+  real `PlaygroundEngine` (`moveCamera: false`) fed by `src/website/demo.ts`, a scripted replay shown with a
+  "Demo replay" tag. Never use that demo in the app. Sign-in links → `VITE_APP_URL` (default https://app.aamy.online).
 * Add/adjust tests for new services, reducers and flows; run typecheck + tests + build.

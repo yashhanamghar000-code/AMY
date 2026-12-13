@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AMY · Your AI marketing team for LinkedIn</title>
+    <meta
+      name="description"
+      content="AMY and her team of AI agents research your topic, write the LinkedIn post, design the poster and publish it after you approve. One workspace per company."
+    />
+    <meta name="theme-color" content="#050912" />
+    <link rel="canonical" href="https://aamy.online/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://aamy.online/" />
+    <meta property="og:title" content="AMY · Your AI marketing team for LinkedIn" />
+    <meta
+      property="og:description"
+      content="Research, writing, posters and publishing, done by a team of AI agents. You approve every post."
+    />
+    <meta name="twitter:card" content="summary" />
+  </head>
+
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="/" aria-label="AMY home">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span class="brand-name">AMY</span>
+        </a>
+        <nav class="nav-links" aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="#team">The team</a>
+          <a href="#features">Features</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn btn-ghost" data-app="/login" href="https://app.aamy.online/login">Sign in</a>
+          <a class="btn btn-primary" data-app="/signup" href="https://app.aamy.online/signup">Get started</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap hero-copy">
+          <p class="eyebrow">AI marketing team · LinkedIn</p>
+          <h1>Your LinkedIn marketing,<br />run by a team of AI agents.</h1>
+          <p class="lead">
+            Tell AMY what you want to post. Her team researches the topic, writes the post in your brand
+            voice, designs the poster and publishes it on LinkedIn — after you approve.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" data-app="/signup" href="https://app.aamy.online/signup">Create free account</a>
+            <a class="btn btn-ghost btn-lg" data-app="/login" href="https://app.aamy.online/login">Sign in</a>
+          </div>
+        </div>
+
+        <div class="wrap">
+          <figure class="office" aria-label="Animated pixel office: AMY and her agents working on a sample campaign">
+            <div class="office-bar">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="office-title">app.aamy.online · Playground</span>
+              <span class="demo-tag">Demo replay</span>
+            </div>
+            <div class="office-stage">
+              <canvas id="office" class="office-canvas"></canvas>
+              <div class="office-labels" id="office-labels"></div>
+            </div>
+            <figcaption class="office-caption">
+              <span class="caption-dot" aria-hidden="true"></span>
+              <span id="office-caption" aria-live="polite">Waiting for your command</span>
+              <span class="caption-steps" id="office-steps" aria-hidden="true"></span>
+            </figcaption>
+          </figure>
+          <p class="office-note">
+            This is a replay of a sample campaign. In the app, every move in the office comes from your
+            real tasks. Click a desk to meet that agent.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="how">
+        <div class="wrap">
+          <p class="eyebrow">How it works</p>
+          <h2>From one sentence to a published post</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-no">01</span>
+              <h3>Ask</h3>
+              <p>Type or say a command: “Write a post about our product launch”.</p>
+            </li>
+            <li>
+              <span class="step-no">02</span>
+              <h3>The team works</h3>
+              <p>Research, competitor check, hashtags, the post and its poster. You watch it happen live.</p>
+            </li>
+            <li>
+              <span class="step-no">03</span>
+              <h3>You approve</h3>
+              <p>Edit the text, change the picture, or send a review link to your client.</p>
+            </li>
+            <li>
+              <span class="step-no">04</span>
+              <h3>Publish or schedule</h3>
+              <p>AMY posts to LinkedIn now or at the time you pick on the calendar.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section" id="team">
+        <div class="wrap">
+          <p class="eyebrow">The team</p>
+          <h2>One lead, seven specialists</h2>
+          <p class="section-lead">Each agent has a desk in the office and one job.</p>
+          <ul class="agents">
+            <li class="agent" id="agent-amy">
+              <canvas class="avatar" data-look="amy" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>AMY</h3><p>The lead. Understands your command and runs the team.</p></div>
+            </li>
+            <li class="agent" id="agent-research">
+              <canvas class="avatar" data-look="research" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>Research Agent</h3><p>Reads the web and your sources, and keeps the citations.</p></div>
+            </li>
+            <li class="agent" id="agent-competitor">
+              <canvas class="avatar" data-look="competitor" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>Competitor Agent</h3><p>Watches what your competitors publish.</p></div>
+            </li>
+            <li class="agent" id="agent-keyword">
+              <canvas class="avatar" data-look="keyword" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>Keyword Agent</h3><p>Finds the keywords and hashtags for each post.</p></div>
+            </li>
+            <li class="agent" id="agent-content">
+              <canvas class="avatar" data-look="content" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>Content Agent</h3><p>Writes posts, hooks and carousels in your brand voice.</p></div>
+            </li>
+            <li class="agent" id="agent-creative">
+              <canvas class="avatar" data-look="creative" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>Image Agent</h3><p>Designs posters and pictures for every post.</p></div>
+            </li>
+            <li class="agent" id="agent-linkedin">
+              <canvas class="avatar" data-look="linkedin" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>LinkedIn Agent</h3><p>Publishes approved posts to your LinkedIn.</p></div>
+            </li>
+            <li class="agent" id="agent-scheduler">
+              <canvas class="avatar" data-look="scheduler" width="48" height="48" aria-hidden="true"></canvas>
+              <div><h3>Scheduler</h3><p>Posts on time, following your calendar.</p></div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="wrap">
+          <p class="eyebrow">Features</p>
+          <h2>Everything a LinkedIn team needs</h2>
+          <div class="features">
+            <article>
+              <h3>Research with sources</h3>
+              <p>Posts are built on what the research found, with the sources listed so you can check them.</p>
+            </article>
+            <article>
+              <h3>Posters in your brand</h3>
+              <p>Templates, your colours and logo, AI pictures or your own photos, in every LinkedIn size.</p>
+            </article>
+            <article>
+              <h3>Approval first</h3>
+              <p>Nothing is published without a yes. Share a review link with a client: no login needed.</p>
+            </article>
+            <article>
+              <h3>Calendar &amp; autopilot</h3>
+              <p>Plan the month by content pillar, schedule posts and set up recurring tasks.</p>
+            </article>
+            <article>
+              <h3>One workspace per company</h3>
+              <p>Agencies keep each client separate: own team, brand profile, LinkedIn connection and data.</p>
+            </article>
+            <article>
+              <h3>Learn from results</h3>
+              <p>Record how posts performed and see what works for your audience.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="faq">
+        <div class="wrap narrow">
+          <p class="eyebrow">FAQ</p>
+          <h2>Questions</h2>
+          <details>
+            <summary>Does AMY post without asking me?</summary>
+            <p>No. Every post waits for your approval, or your client's, before it is published or scheduled.</p>
+          </details>
+          <details>
+            <summary>Can I use AMY for several companies?</summary>
+            <p>Yes. Each company gets its own workspace with its own team members, brand and LinkedIn connection.</p>
+          </details>
+          <details>
+            <summary>Who writes the posts and pictures?</summary>
+            <p>AMY's own AI models write the text and paint the pictures. You can edit everything before it goes out.</p>
+          </details>
+          <details>
+            <summary>How do I start?</summary>
+            <p>Create an account, add your company profile and connect LinkedIn. Then give AMY your first command.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="section final">
+        <div class="wrap final-inner">
+          <h2>Give AMY your first command.</h2>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" data-app="/signup" href="https://app.aamy.online/signup">Create free account</a>
+            <a class="btn btn-ghost btn-lg" data-app="/login" href="https://app.aamy.online/login">Sign in</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <span>© <span id="year">2026</span> AMY · aamy.online</span>
+        <nav aria-label="Footer">
+          <a data-app="/login" href="https://app.aamy.online/login">Sign in</a>
+          <a data-app="/signup" href="https://app.aamy.online/signup">Create account</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script type="module" src="../src/website/main.ts"></script>
+  </body>
+</html>

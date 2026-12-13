@@ -34,6 +34,8 @@ export interface SceneState {
 export interface EngineCallbacks {
   onSelect: (target: Target) => void;
   onHover?: (target: Target | null) => void;
+  /** false = a fixed view: no drag/pinch/wheel camera moves, so the page scrolls (website hero). */
+  moveCamera?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -361,7 +363,7 @@ export class PlaygroundEngine {
     });
     on(c, "pointermove", (e: PointerEvent) => {
       const prev = this.pointers.get(e.pointerId);
-      if (prev) {
+      if (prev && this.callbacks.moveCamera !== false) {
         const dx = e.clientX - prev.x;
         const dy = e.clientY - prev.y;
         this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -393,6 +395,7 @@ export class PlaygroundEngine {
     on(c, "pointerup", up);
     on(c, "pointercancel", (e: PointerEvent) => this.pointers.delete(e.pointerId));
     on(c, "pointerleave", () => this.setHover(null));
+    if (this.callbacks.moveCamera === false) return;
     on(
       c,
       "wheel",
