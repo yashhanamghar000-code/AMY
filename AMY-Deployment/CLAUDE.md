@@ -21,6 +21,7 @@ deploy scripts. Architecture: `../AMY-A&D/deployment/DEPLOYMENT_ARCHITECTURE.md`
 | `docker/comfyui/Dockerfile` | ComfyUI image for the GPU server (non-root, checkpoints mounted) |
 | `environments/aamy/.env.example` + `scripts/windows/make_live_env.ps1` | app.aamy.online on the owner's PC (fills secrets locally into `docker/.env`) |
 | `docs/GO_LIVE_AAMY_ONLINE.md` | go live: aamy.online website on Cloudflare Pages, app.aamy.online via Cloudflare Tunnel |
+| `docs/AWS_EC2_HOSTING.md` + `scripts/aws/` | app.aamy.online on one AWS EC2 GPU instance: `setup_server.sh` (GPU check, Caddy HTTPS), `make_env.sh` (gpu `.env` with local random secrets) |
 | `docs/GPU_SERVER_HOSTING.md` | hosting guide: server choice, NVIDIA toolkit, config, start, HTTPS, backups |
 | `docs/LOCAL_AI_SETUP.md` | install the local models (Ollama, ComfyUI + SDXL-Lightning), GPU guide, Docker, hosting, troubleshooting |
 

@@ -166,3 +166,7 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   (Cloudflare Pages + Tunnel). Verified: frontend typecheck, 76 tests, both builds; production compose
   stack (mock models) behind Host app.aamy.online: signup/login, Secure session cookie, /auth/me,
   WebSocket 101 for the app origin and 403 for others. Not done here: DNS, Pages upload, tunnel (owner's accounts).
+* 2026-12-13 — AWS hosting for app.aamy.online: `docs/AWS_EC2_HOSTING.md` (g6/g5 xlarge, Deep Learning
+  Base GPU AMI, Elastic IP, Cloudflare DNS-only A record, deploy key), `scripts/aws/setup_server.sh`
+  (GPU-in-Docker check, Compose plugin, Caddy) and `scripts/aws/make_env.sh` (random secrets, mode 600).
+  Verified: `bash -n`, make_env output + GPU compose `config --quiet`. Not run on a real EC2 instance.
