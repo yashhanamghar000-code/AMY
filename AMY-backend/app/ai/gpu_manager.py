@@ -19,6 +19,7 @@ to release, so failures are logged and ignored.
 import asyncio
 import logging
 import shutil
+import subprocess
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -118,23 +119,30 @@ async def _record_gpu_time(kind: Workload, seconds: float) -> None:
 
 
 async def query_gpu_memory(timeout: float = 3.0) -> dict[str, Any] | None:
-    """Total/used memory of the first NVIDIA GPU via ``nvidia-smi``, if present."""
+    """Total/used memory of the first NVIDIA GPU via ``nvidia-smi``, if present.
+
+    Runs in a thread with ``subprocess.run``: asyncio subprocesses are not
+    available on Windows' selector event loop (uvicorn --reload).
+    """
 
     exe = shutil.which("nvidia-smi")
     if not exe:
         return None
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            exe,
-            "--query-gpu=name,memory.total,memory.used",
-            "--format=csv,noheader,nounits",
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
+
+    def run() -> str:
+        result = subprocess.run(
+            [exe, "--query-gpu=name,memory.total,memory.used", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            timeout=timeout,
+            check=False,
         )
-        out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except (OSError, asyncio.TimeoutError):
+        return result.stdout.decode(errors="ignore")
+
+    try:
+        out = await asyncio.to_thread(run)
+    except (OSError, subprocess.SubprocessError):
         return None
-    line = out.decode(errors="ignore").strip().splitlines()
+    line = out.strip().splitlines()
     if not line:
         return None
     try:
