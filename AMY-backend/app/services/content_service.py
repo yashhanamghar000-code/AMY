@@ -13,6 +13,7 @@ from typing import Any
 from app.agents.brand import brand_block, company_name, render
 from app.ai.manager import get_ai_manager
 from app.core.config import get_settings
+from app.services.image_prompt_builder import ensure_subject, topic_subject
 
 POSTER_COPY_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -29,14 +30,19 @@ POSTER_COPY_SCHEMA: dict[str, Any] = {
 POSTER_COPY_SYSTEM = """You are the art director of {company} ({industry}).
 You write the words for a LinkedIn poster and brief the illustrator.
 Rules:
-- headline: max 10 words, concrete benefit, no hashtags, no emojis
+- The poster is about the post's TOPIC. The picture must show the TOPIC itself,
+  not the company's industry, office or products in general.
+- headline: max 10 words. If the topic announces something ("coming soon",
+  a launch, an event), keep that announcement in the headline
+  (e.g. "<the thing>: coming soon"). No hashtags, no emojis.
 - subtitle: max 18 words, supports the headline
-- cta: 2-4 words (e.g. "Book a demo")
+- cta: 2-4 words (e.g. "Stay tuned", "Learn more")
 - image_brief: ONE concrete scene a photographer could shoot, in one
-  sentence of 15-35 words, in this order: main subject, what it is doing,
-  the setting, lighting, camera angle/lens. Example: "a warehouse worker
-  scanning a parcel between tall shelves, modern distribution centre,
-  soft morning light through skylights, low-angle wide shot".
+  sentence of 15-35 words, in this order: main subject (from the TOPIC),
+  what it is doing, the setting, lighting, camera angle/lens.
+  For an abstract topic, pick a concrete visual of THAT topic
+  (e.g. for CO2 / carbon: smokestacks, forests, wind turbines, a city skyline
+  under clean air).
   Use plain visual nouns, not abstract ideas ("growth", "synergy").
   Never ask for text, words, signs, labels, charts, screens or logos in
   the picture, and never put words in quotes.
@@ -56,7 +62,8 @@ def _mock_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
     # A button needs a short label; long sentence-style CTAs fall back.
     candidates = [str(post.get("cta") or ""), str(profile.get("preferred_cta") or "")]
     cta = next((c.strip().rstrip(".!") for c in candidates if c and len(c.split()) <= 4), "Learn more")
-    concept = str(post.get("visual_concept") or title)
+    # The picture follows the topic; the brand's general visual style is added later.
+    concept = topic_subject(post_topic(post)) or title
     return {
         "headline": _words(title, 10),
         "subtitle": _words(hook, 18) if hook and hook != title else "",
@@ -65,11 +72,22 @@ def _mock_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def post_topic(post: dict[str, Any]) -> str:
+    """What the post is about: the topic it was written for, else its title without "Brand: "."""
+
+    topic = str(post.get("topic") or "").strip()
+    if topic:
+        return topic
+    title = str(post.get("title") or "")
+    return re.sub(r"^[^:]{1,40}:\s*", "", title) or title
+
+
 async def poster_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
     if get_settings().mock_mode:
         return _mock_copy(post, profile)
 
     post_text = (
+        f"TOPIC: {post_topic(post)}\n"
         f"Title: {post.get('title', '')}\n"
         f"Hook: {post.get('hook', '')}\n"
         f"Body: {str(post.get('body', ''))[:2500]}\n"
@@ -90,5 +108,6 @@ async def poster_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str
         "headline": _words(str(data.get("headline", "")), 12),
         "subtitle": _words(str(data.get("subtitle", "")), 22),
         "cta": _words(str(data.get("cta", "")), 5).rstrip("…"),
-        "image_brief": str(data.get("image_brief", ""))[:600],
+        # Small models drift to the company's industry: keep the topic in the picture.
+        "image_brief": ensure_subject(str(data.get("image_brief", ""))[:600], post_topic(post)),
     }

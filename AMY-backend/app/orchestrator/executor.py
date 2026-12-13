@@ -70,7 +70,10 @@ def plan_input_from_command(command: str) -> dict[str, Any]:
         "background": "brand",
     }
 
-POSTER_KEYS = ("aspect_ratio", "layout", "style", "headline", "subtitle", "cta", "negative_prompt", "seed")
+POSTER_KEYS = (
+    "aspect_ratio", "layout", "style", "headline", "subtitle", "cta", "negative_prompt", "seed",
+    "image_brief",
+)
 
 UNSUPPORTED_MESSAGES = {
     "LINKEDIN_SCHEDULE": (

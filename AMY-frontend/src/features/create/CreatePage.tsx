@@ -162,6 +162,7 @@ export function CreatePage() {
   const [layout, setLayout] = useState("bottom_band");
   const [style, setStyle] = useState("corporate");
   const [headline, setHeadline] = useState("");
+  const [picture, setPicture] = useState("");
 
   const [progress, setProgress] = useState<CampaignProgress | null>(null);
   const [running, setRunning] = useState(false);
@@ -241,6 +242,7 @@ export function CreatePage() {
         layout,
         style,
         headline: headline.trim() || undefined,
+        image_brief: picture.trim() || undefined,
       });
       setProgress((current) => (current ? { ...current, taskId: task_id } : startProgress(task_id)));
       const task = await waitForTask(task_id, LONG_TASK_MS);
@@ -333,6 +335,7 @@ export function CreatePage() {
           ...settings,
           background: "ai",
           quality,
+          image_brief: picture.trim() || undefined,
           seed: Math.floor(Math.random() * 2_000_000_000),
         });
         const task = await waitForTask(task_id, LONG_TASK_MS);
@@ -446,6 +449,16 @@ export function CreatePage() {
               onChange={setHeadline}
               hint="Leave empty and AMY writes one."
               maxLength={140}
+              disabled={running || !canRun}
+            />
+            <TextArea
+              label="Describe the picture (optional)"
+              rows={2}
+              value={picture}
+              onChange={setPicture}
+              placeholder="e.g. factory chimneys with CO2 clouds next to a green forest"
+              hint="Used for AI images. Leave empty and AMY draws your topic."
+              maxLength={600}
               disabled={running || !canRun}
             />
             {modelsDown && <Notice kind="error">An AI model is not available right now. See the status below.</Notice>}

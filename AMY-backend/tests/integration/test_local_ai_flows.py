@@ -181,3 +181,34 @@ def test_campaign_reports_image_steps(account):
         event_bus.publish = original
     messages = [e.get("message", "") for e in events if e.get("type") == "agent.progress"]
     assert "Painting the background image (step 4 of 4)" in messages
+
+
+def _capture_briefs(monkeypatch):
+    from app.services import image_service
+
+    briefs: list[str] = []
+    real = image_service.build_image_prompt
+
+    def spy(brief, *args, **kwargs):
+        briefs.append(brief)
+        return real(brief, *args, **kwargs)
+
+    monkeypatch.setattr(image_service, "build_image_prompt", spy)
+    return briefs
+
+
+def test_campaign_picture_follows_the_topic(account, monkeypatch):
+    onboard(account)
+    briefs = _capture_briefs(monkeypatch)
+    _campaign(account, topic="Carbon CO2 coming soon")
+    assert briefs and "carbon co2" in briefs[-1].lower()
+
+
+def test_campaign_passes_the_users_picture_description(account, monkeypatch):
+    onboard(account)
+    briefs = _capture_briefs(monkeypatch)
+    _campaign(account, topic="Carbon CO2 coming soon", image_brief="factory chimneys beside a green forest")
+    assert briefs[-1] == "factory chimneys beside a green forest"
+    assert account.post(
+        "/api/v1/creative/campaigns", json={"topic": "Carbon CO2", "image_brief": "x" * 601}
+    ).status_code == 422

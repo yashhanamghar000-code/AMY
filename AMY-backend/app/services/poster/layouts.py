@@ -98,7 +98,7 @@ TEMPLATES: dict[str, dict] = {
 }
 
 STYLES: dict[str, str] = {
-    "corporate": "clean corporate photography, soft natural light, modern office, professional",
+    "corporate": "clean editorial photography, soft natural light, professional, uncluttered",
     "tech": "futuristic technology concept art, glowing abstract shapes, deep blue tones",
     "minimal": "minimalist flat design, lots of negative space, soft pastel gradient",
     "bold": "bold vibrant colors, dynamic composition, high contrast, energetic",

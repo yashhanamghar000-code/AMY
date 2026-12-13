@@ -77,6 +77,8 @@ export interface PosterSettings extends TemplateFields {
   subtitle?: string;
   cta?: string;
   seed?: number;
+  /** What the AI picture should show; empty = AMY writes it from the post's topic. */
+  image_brief?: string;
 }
 
 export interface CampaignInput extends PosterSettings {

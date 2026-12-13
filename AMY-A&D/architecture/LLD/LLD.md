@@ -163,6 +163,13 @@ asset with `formats{png,jpg,svg}` and `background_asset_id`; re-render
 The image brief is one concrete scene (subject, action, setting, light, camera);
 `clean_brief` removes quoted words and requests for text/logos/charts before
 SDXL sees it, and the negative prompt excludes typography and signage.
+The picture follows the post's **topic** (`post.topic`, sent to the model as
+`TOPIC:`): `ensure_subject` puts the topic's subject words (`topic_subject`
+drops "coming soon", "launch", "write a post about" …) in front of a brief that
+does not mention them, and the mock brief is built from the topic. Users can
+write the picture themselves (`image_brief`, max 600, on campaign and poster
+requests; used as given). Brand colours reach SDXL as colour names
+(`colour_name`), never hex codes.
 Every ComfyUI image passes `app/ai/image_quality.assess` (neighbour-pixel
 correlation at two scales, mean and contrast): noise, black or flat frames
 are retried once with a new seed, then `AIBadImageError` is raised. While the

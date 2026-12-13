@@ -148,3 +148,9 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   mobile approve screen; GPU-server compose overlay + ComfyUI image + hosting guide (not deployed).
   `rerender_poster` split into helpers with unchanged behaviour. No migration.
   Backend 230 tests + ruff, frontend typecheck, 73 tests + build, compose config (5 variants), Playwright (mock) pass.
+* 2026-12-13 — Poster pictures follow the topic (report: "Carbon CO2 coming soon" gave an unrelated
+  image). Causes: the poster-copy prompt had an industry focus and a warehouse example, the topic was
+  not sent, the mock brief used the brand's visual style, campaigns dropped `image_brief`, hex colours
+  and "modern office" went to SDXL. Fixed in `content_service` / `image_prompt_builder` / executor /
+  `layouts`; new "Describe the picture (optional)" field on Create. No migration.
+  Backend 245 tests + ruff, frontend typecheck, 73 tests + build pass. Real models not run here (no GPU).

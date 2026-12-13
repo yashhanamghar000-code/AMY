@@ -72,11 +72,12 @@ class PosterFields(TemplateFields):
     cta: str | None = Field(None, max_length=40)
     negative_prompt: str | None = Field(None, max_length=300)
     seed: int | None = Field(None, ge=0, le=2**31 - 1)
+    #: what the picture should show (AI background); empty = written from the post's topic
+    image_brief: str | None = Field(None, max_length=600)
 
 
 class CreativeRequest(PosterFields):
     post_id: str = ""
-    image_brief: str | None = Field(None, max_length=600)
 
 
 class RenderRequest(TemplateFields):
