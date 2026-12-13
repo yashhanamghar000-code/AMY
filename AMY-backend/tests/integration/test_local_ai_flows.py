@@ -201,7 +201,7 @@ def test_campaign_picture_follows_the_topic(account, monkeypatch):
     onboard(account)
     briefs = _capture_briefs(monkeypatch)
     _campaign(account, topic="Carbon CO2 coming soon")
-    assert briefs and "carbon co2" in briefs[-1].lower()
+    assert briefs and "carbon" in briefs[-1] and "smokestacks" in briefs[-1]
 
 
 def test_campaign_passes_the_users_picture_description(account, monkeypatch):

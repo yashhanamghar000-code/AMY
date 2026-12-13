@@ -4,6 +4,7 @@ Real inference check for the two local models (run on the GPU machine).
     python -m scripts.check_local_ai              # text + image + poster
     python -m scripts.check_local_ai --text-only
     python -m scripts.check_local_ai --image-only
+    python -m scripts.check_local_ai --topic "Carbon CO2 coming soon"   # the real poster pipeline
 
 Uses the OLLAMA_* / COMFYUI_* settings from .env (MOCK_MODE is ignored here).
 Writes the results to storage/model-check/ and prints timings. No data leaves
@@ -12,6 +13,7 @@ the machine.
 
 import argparse
 import asyncio
+import os
 import sys
 import time
 from pathlib import Path
@@ -89,11 +91,50 @@ async def check_image(s: Settings, headline: str) -> Path:
     return path
 
 
+async def check_topic(topic: str, style: str) -> int:
+    """The poster pipeline for one topic: content model brief -> SDXL prompt -> image. Prints each step."""
+
+    os.environ.update(MOCK_MODE="false", AI_PROVIDER="ollama", AI_IMAGE_PROVIDER="comfyui")
+    from app.ai.manager import get_ai_manager
+    from app.core.config import get_settings
+    from app.services import content_service
+    from app.services.image_prompt_builder import build_image_prompt
+
+    get_settings.cache_clear()
+    get_ai_manager.cache_clear()
+    post = {"topic": topic, "title": topic, "hook": "", "body": topic}
+    try:
+        print(f"Content model ({get_settings().ollama_model}) writes the poster copy ...")
+        copy = await content_service.poster_copy(post, {})
+        print(f"  headline:    {copy['headline']}")
+        print(f"  image brief: {copy['image_brief']}")
+        prompt = build_image_prompt(copy["image_brief"], style=style, layout="bottom_band")
+        print(f"  SDXL prompt: {prompt.positive}")
+        OUT.mkdir(parents=True, exist_ok=True)
+        print(f"Image model ({get_settings().comfyui_checkpoint}) paints it ...")
+        result = await get_ai_manager().generate_image(
+            prompt=prompt.positive,
+            output_path=OUT / "topic",
+            options=ImageOptions(
+                width=1024, height=1024, negative_prompt=prompt.negative, style=prompt.style
+            ),
+        )
+        print(f"  image:       {Path(result.file_path).resolve()} (seed {result.seed})")
+        return 0
+    except AIProviderError as exc:
+        print(f"  FAILED: {exc.message}")
+        return 1
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--text-only", action="store_true")
     parser.add_argument("--image-only", action="store_true")
+    parser.add_argument("--topic", help="run the real poster pipeline for this topic and print each step")
+    parser.add_argument("--style", default="corporate", help="image style for --topic (default: corporate)")
     args = parser.parse_args()
+    if args.topic:
+        return await check_topic(args.topic, args.style)
     s = settings()
     ok = True
     headline = "Forecast weekly, not quarterly"

@@ -154,3 +154,8 @@ Branch: `dev` (on GitHub with `stage` and `prod`). Legend: ✅ done & verified �
   and "modern office" went to SDXL. Fixed in `content_service` / `image_prompt_builder` / executor /
   `layouts`; new "Describe the picture (optional)" field on Create. No migration.
   Backend 245 tests + ruff, frontend typecheck, 73 tests + build pass. Real models not run here (no GPU).
+* 2026-12-13 — Follow-up (still no CO2 in the picture after the first fix): off-topic briefs are now
+  replaced (not prefixed) by a concrete scene of the topic (`concrete_scene`), the brand `visual_style`
+  is no longer added to SDXL prompts, the Create page shows "Picture asked for", and
+  `scripts.check_local_ai --topic` prints brief, SDXL prompt and image path. Backend 248 tests + ruff,
+  frontend typecheck, 73 tests + build, Playwright (mock) pass. Real models not run here (no GPU).

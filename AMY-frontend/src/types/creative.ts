@@ -112,6 +112,8 @@ export interface PosterAsset {
   background_asset_id?: string;
   post_id?: string;
   poster?: PosterText;
+  /** What the AI picture was asked to show (the image brief). */
+  concept?: string;
   created_at?: number;
 }
 

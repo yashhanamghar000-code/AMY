@@ -52,6 +52,8 @@ interface PosterView {
   chartUnit: string;
   /** Background of the stored poster (decides whether "Change picture" is offered). */
   background: PosterBackground;
+  /** What the AI picture was asked to show. */
+  picture: string;
   version: number;
 }
 
@@ -72,6 +74,7 @@ function blankView(postId: string, ratio: string, layout: string): PosterView {
     chart: [],
     chartUnit: "",
     background: "ai",
+    picture: "",
     version: 0,
   };
 }
@@ -93,6 +96,7 @@ function viewFromAsset(asset: AssetDetails, postId: string, version = 0): Poster
     chart: p.chart ?? [],
     chartUnit: p.chart_unit ?? "",
     background: p.background ?? "ai",
+    picture: asset.concept ?? "",
     version,
   };
 }
@@ -252,7 +256,14 @@ export function CreatePage() {
         setPost(await getPost(outcome.postId));
       }
       if (outcome.poster) {
-        setPoster(posterView(outcome.poster, ratio, layout));
+        const view = posterView(outcome.poster, ratio, layout);
+        setPoster(view);
+        // Show what the picture was asked to show (the image brief stored with the poster).
+        getAsset(view.assetId)
+          .then((asset) =>
+            setPoster((current) => (current?.assetId === view.assetId ? { ...current, picture: asset.concept ?? "" } : current))
+          )
+          .catch(() => undefined);
       }
       if (task.status !== "COMPLETED") {
         setError(task.error || "The campaign stopped before it finished.");
@@ -519,6 +530,12 @@ export function CreatePage() {
                     />
                   ) : (
                     <div className="poster-empty muted">No poster yet. Pick a template and background, then “Make poster”.</div>
+                  )}
+                  {draft.assetId && draft.background === "ai" && draft.picture && (
+                    <figcaption className="field-hint">
+                      Picture asked for: {draft.picture}. Not right? Write your own in “Describe the picture” and
+                      click “Make new poster”.
+                    </figcaption>
                   )}
                 </figure>
                 <div className="form">

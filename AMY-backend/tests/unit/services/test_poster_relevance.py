@@ -9,6 +9,7 @@ from app.services import content_service
 from app.services.image_prompt_builder import (
     build_image_prompt,
     colour_name,
+    concrete_scene,
     ensure_subject,
     mentions_subject,
     topic_subject,
@@ -29,13 +30,29 @@ def test_topic_subject_drops_announcement_words(topic, subject):
     assert topic_subject(topic) == subject
 
 
-def test_ensure_subject_adds_the_topic_to_an_off_topic_brief():
+def test_ensure_subject_replaces_an_off_topic_brief_with_a_scene_of_the_topic():
     off = "a warehouse worker scanning a parcel"
-    assert ensure_subject(off, "Carbon CO2 coming soon").startswith("carbon co2, ")
+    fixed = ensure_subject(off, "Carbon CO2 coming soon")
+    assert "warehouse" not in fixed and "smokestacks" in fixed and "carbon" in fixed
     on = "factory chimneys releasing CO2 next to a green forest"
     assert ensure_subject(on, "Carbon CO2 coming soon") == on
     assert mentions_subject("CO2 clouds", "carbon co2")
-    assert ensure_subject("", "Carbon CO2 coming soon") == "carbon co2"
+    assert "smokestacks" in ensure_subject("", "Carbon CO2 coming soon")
+    trucks = ensure_subject("a parcel", "Electric trucks")
+    assert trucks == "electric trucks, realistic photo of electric trucks"
+
+
+def test_concrete_scenes_for_abstract_topics():
+    assert "smokestacks" in concrete_scene("carbon co2")
+    assert "solar" in concrete_scene("sustainability report")
+    assert "neural network" in concrete_scene("ai retail")
+    assert concrete_scene("") == ""
+
+
+def test_brand_visual_style_does_not_pull_the_picture_to_the_industry():
+    prompt = build_image_prompt("smokestacks beside a forest", profile={"visual_style": "warehouse robots"})
+    assert prompt.positive.startswith("smokestacks beside a forest")
+    assert "warehouse" not in prompt.positive
 
 
 def test_brand_colours_become_words_not_hex():
@@ -54,7 +71,7 @@ def test_mock_copy_brief_follows_the_topic():
         {"topic": "Carbon CO2 coming soon", "title": "Acme: Carbon CO2 coming soon", "hook": "Big news."},
         {"visual_style": "warehouse robots"},
     )
-    assert "carbon co2" in copy["image_brief"].lower()
+    assert "smokestacks" in copy["image_brief"] and "carbon" in copy["image_brief"]
     assert "warehouse" not in copy["image_brief"].lower()
 
 
@@ -76,4 +93,35 @@ async def test_real_copy_sends_the_topic_and_repairs_an_off_topic_brief(monkeypa
     )
     assert "TOPIC: Carbon CO2 coming soon" in seen["input_text"]
     assert "warehouse" not in seen["instructions"]
-    assert copy["image_brief"].startswith("carbon co2, ")
+    assert "warehouse" not in copy["image_brief"] and "smokestacks" in copy["image_brief"]
+
+
+async def test_check_local_ai_topic_prints_each_step(monkeypatch, tmp_path, capsys):
+    from app.ai.interfaces import ImageResult
+    from app.ai.manager import AIManager, get_ai_manager
+    from scripts import check_local_ai
+
+    for key in ("MOCK_MODE", "AI_PROVIDER", "AI_IMAGE_PROVIDER"):
+        monkeypatch.setenv(key, "mock")  # restored afterwards; the script overrides them
+
+    async def fake_json(self, **kwargs):
+        return SimpleNamespace(data={
+            "headline": "Carbon CO2: coming soon", "subtitle": "", "cta": "Stay tuned",
+            "image_brief": "a modern office team in a meeting",
+        })
+
+    async def fake_image(self, *, prompt, output_path, options=None):
+        fake_image.prompt = prompt
+        return ImageResult(file_path=str(tmp_path / "x.png"), mime_type="image/png", seed=1)
+
+    monkeypatch.setattr(AIManager, "generate_json", fake_json)
+    monkeypatch.setattr(AIManager, "generate_image", fake_image)
+    monkeypatch.setattr(check_local_ai, "OUT", tmp_path)
+    try:
+        assert await check_local_ai.check_topic("Carbon CO2 coming soon", "corporate") == 0
+    finally:
+        get_settings.cache_clear()
+        get_ai_manager.cache_clear()
+    out = capsys.readouterr().out
+    assert "image brief:" in out and "SDXL prompt:" in out
+    assert fake_image.prompt.startswith("tall factory smokestacks") and "office" not in fake_image.prompt

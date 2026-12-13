@@ -13,7 +13,7 @@ from typing import Any
 from app.agents.brand import brand_block, company_name, render
 from app.ai.manager import get_ai_manager
 from app.core.config import get_settings
-from app.services.image_prompt_builder import ensure_subject, topic_subject
+from app.services.image_prompt_builder import concrete_scene, ensure_subject, topic_subject
 
 POSTER_COPY_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -63,7 +63,7 @@ def _mock_copy(post: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
     candidates = [str(post.get("cta") or ""), str(profile.get("preferred_cta") or "")]
     cta = next((c.strip().rstrip(".!") for c in candidates if c and len(c.split()) <= 4), "Learn more")
     # The picture follows the topic; the brand's general visual style is added later.
-    concept = topic_subject(post_topic(post)) or title
+    concept = concrete_scene(topic_subject(post_topic(post))) or title
     return {
         "headline": _words(title, 10),
         "subtitle": _words(hook, 18) if hook and hook != title else "",

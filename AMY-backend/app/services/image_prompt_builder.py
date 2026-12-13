@@ -2,7 +2,7 @@
 Turns an image brief into SDXL prompts.
 
 SDXL follows short, comma-separated descriptions best. The builder adds the
-chosen style, the brand's visual style and colours, composition hints that
+chosen style, the brand's colours (as names), composition hints that
 leave room for the text overlay, and a negative prompt that keeps text and
 logos out of the picture (the poster composer draws the real text).
 """
@@ -109,13 +109,44 @@ def mentions_subject(brief: str, subject: str) -> bool:
     return False
 
 
+# Abstract topics SDXL cannot draw from the words alone -> a concrete scene of that topic.
+# Each scene names the topic word again so the picture stays recognisably on topic.
+_SCENES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(pattern, re.IGNORECASE), scene)
+    for pattern, scene in (
+        (r"\b(?:co2|carbon|emissions?|net[- ]?zero|greenhouse|decarboni\w*|climate)\b",
+         "tall factory smokestacks releasing grey carbon emissions into the sky beside a lush green forest "
+         "and wind turbines, wide angle photo"),
+        (r"\b(?:sustainab\w*|renewables?|green energy|clean energy|esg)\b",
+         "solar panels and wind turbines in a green landscape under a clear blue sky, clean energy, "
+         "wide angle photo"),
+        (r"\b(?:ai|artificial intelligence|machine learning|genai|llms?)\b",
+         "glowing blue neural network of light lines and nodes over a dark background, "
+         "artificial intelligence concept"),
+        (r"\b(?:cyber\w*|security|ransomware|phishing)\b",
+         "glowing padlock of light above a dark circuit board, cyber security concept, close-up"),
+        (r"\b(?:data|analytics|big data)\b",
+         "streams of glowing data particles flowing over a dark background, analytics concept"),
+    )
+)
+
+
+def concrete_scene(subject: str) -> str:
+    """A scene SDXL can paint for the subject: "carbon co2" -> smokestacks and forest; else the subject."""
+
+    for pattern, scene in _SCENES:
+        if pattern.search(subject or ""):
+            return scene
+    return f"{subject}, realistic photo of {subject}" if subject else ""
+
+
 def ensure_subject(brief: str, topic: str) -> str:
-    """Keep the picture on topic: a brief that drifted away from the topic gets the subject first."""
+    """Keep the picture on topic: a brief that drifted away from the topic is replaced by a scene of it."""
 
     subject = topic_subject(topic)
     if not subject or mentions_subject(brief, subject):
         return brief
-    return f"{subject}, {brief}" if str(brief or "").strip() else subject
+    return concrete_scene(subject)
 
 
 # SDXL does not understand hex codes; name the nearest colour instead.
@@ -160,9 +191,8 @@ def build_image_prompt(
         STYLES[style],
         COMPOSITION.get(layout, ""),
     ]
-    visual = _clean(profile.get("visual_style") or "", 150)
-    if visual:
-        parts.append(visual)
+    # The brand's general visual style (often its industry) is not added: SDXL-Lightning
+    # follows few words, and the picture must show the post's topic.
     names = [colour_name(c) for c in (profile.get("brand_colors") or []) if isinstance(c, str)]
     colors = list(dict.fromkeys(n for n in names if n))[:2]
     if colors:
